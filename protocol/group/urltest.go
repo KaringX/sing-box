@@ -385,8 +385,8 @@ func (g *URLTestGroup) Close() error {
 	}
 	close(g.close)
 	g.outbounds = make([]adapter.Outbound, 0) //karing
-	g.selectedOutboundTCP = nil               //karing
-	g.selectedOutboundUDP = nil               //karing
+	g.selectedOutboundTCP.Store(nil)          //karing
+	g.selectedOutboundUDP.Store(nil)          //karing
 	return nil
 }
 

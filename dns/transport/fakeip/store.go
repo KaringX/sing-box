@@ -198,7 +198,7 @@ func (s *Store) Create(domain string, isIPv6 bool) (netip.Addr, error) {
 	if err != nil {
 		s.logger.Warn("save FakeIP cache: ", err)
 	} else {
-		s.logger.Warn("save cache: ", domain, " -> ", address.String()) //karing
+		s.logger.Warn("save cache: ", domain, " -> ", pool.current.String()) //karing
 	}
 	return pool.current, nil
 }

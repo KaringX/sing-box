@@ -7,5 +7,5 @@ func (s *RemoteRuleSet) Url() string {
 }
 
 func (s *RemoteRuleSet) RulesCount() int {
-	return len(s.rules)
+	return len(s.content.Load().rules)
 }

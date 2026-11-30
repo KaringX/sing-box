@@ -42,8 +42,8 @@ func (s *SharedMemoryStorage) FakeIPSaveMetadata(metadata *adapter.FakeIPMetadat
 	return nil
 }
 
-func (s *SharedMemoryStorage) FakeIPSaveMetadataAsync(metadata *adapter.FakeIPMetadata) {
-	_ = s.FakeIPSaveMetadata(metadata) //karing run reuse
+func (s *SharedMemoryStorage) FakeIPReserve(metadata *adapter.FakeIPMetadata, current netip.Addr, reservedEnd netip.Addr) error {
+	return nil
 }
 
 func (s *SharedMemoryStorage) FakeIPStore(address netip.Addr, domain string) error {

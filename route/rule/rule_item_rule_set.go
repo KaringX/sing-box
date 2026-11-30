@@ -169,6 +169,10 @@ func (c *ruleSetContent) Match(metadata *adapter.InboundContext) bool {
 	return matched
 }
 
+func (c *ruleSetContent) Name() string { //karing
+	return strings.Join(F.MapToString(c.rules), " ")
+}
+
 func (c *ruleSetContent) String() string {
 	return strings.Join(F.MapToString(c.rules), " ")
 }
