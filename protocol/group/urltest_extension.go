@@ -24,16 +24,16 @@ func (s *URLTest) Checking() bool {
 }
 
 func (s *URLTest) recheckSelectedOutboundTCP(selectedOutbound adapter.Outbound) {
-	if selectedOutbound == s.group.selectedOutboundTCP {
+	if selectedOutbound == s.group.selectedOutboundTCP.Load() {
 		s.logger.Warn("URLTest TCP failed: ", s.Tag(), " (", s.outboundToString(selectedOutbound), "), will performUpdateCheck")
-		s.group.selectedOutboundTCP = nil
+		s.group.selectedOutboundTCP.Store(nil)
 		s.group.performUpdateCheck(!s.Checking())
 	}
 }
 func (s *URLTest) recheckSelectedOutboundUDP(selectedOutbound adapter.Outbound, from string) {
-	if selectedOutbound == s.group.selectedOutboundUDP {
+	if selectedOutbound == s.group.selectedOutboundUDP.Load() {
 		s.logger.Warn("URLTest UDP ", from, " failed: ", s.Tag(), " (", s.outboundToString(selectedOutbound), "), will performUpdateCheck")
-		s.group.selectedOutboundUDP = nil
+		s.group.selectedOutboundUDP.Store(nil)
 		s.group.performUpdateCheck(!s.Checking())
 	}
 }
@@ -139,8 +139,8 @@ func (g *URLTestGroup) HealthCheck(realTag string, skipActiveConnectionCheck boo
 
 func (g *URLTestGroup) HealthCheckSelected() {
 	tags := make(map[string]bool)
-	selectedOutboundTCP := g.selectedOutboundTCP
-	selectedOutboundUDP := g.selectedOutboundUDP
+	selectedOutboundTCP := g.selectedOutboundTCP.Load()
+	selectedOutboundUDP := g.selectedOutboundUDP.Load()
 	if selectedOutboundTCP != nil && g.isProxyOutbound(selectedOutboundTCP.Type()) {
 		tags[RealTag(selectedOutboundTCP, N.NetworkTCP)] = true
 	}

@@ -3,6 +3,7 @@ package urltest
 import (
 	"context"
 	"crypto/tls"
+	"maps"
 	"net"
 	"net/http"
 	"net/url"
@@ -65,6 +66,15 @@ func (s *HistoryStorage) StoreURLTestHistory(tag string, history *adapter.URLTes
 	s.delayHistory[tag] = history
 	s.notifyUpdated()
 	s.access.Unlock()
+}
+
+func (s *HistoryStorage) UpdateURLTestHistory(stored map[string]*adapter.URLTestHistory, deleted []string) {
+	s.access.Lock()
+	defer s.access.Unlock()
+	for _, tag := range deleted {
+		delete(s.delayHistory, tag)
+	}
+	maps.Copy(s.delayHistory, stored)
 }
 
 func (s *HistoryStorage) notifyUpdated() {
@@ -152,15 +162,15 @@ func urlTest(ctx context.Context, link string, detour N.Dialer) (t uint16, t2 ui
 	}
 	t2 = uint16(time.Since(start).Milliseconds()) //karing
 	resp.Body.Close()
-	{ //karing
-		start2 := time.Now()
-		resp, err = client.Do(req.WithContext(ctx))
-		if err != nil {
-			t = t2
-			return t, t2, nil
-		}
-		t = uint16(time.Since(start2).Milliseconds())
-		resp.Body.Close()
+	//karing begin
+	start2 := time.Now()
+	resp2, err2 := client.Do(req.WithContext(ctx))
+	if err2 != nil {
+		t = t2
+		return t, t2, nil
 	}
+	t = uint16(time.Since(start2).Milliseconds())
+	resp2.Body.Close()
+	//karing end
 	return
 }

@@ -237,7 +237,7 @@ func (w *stackDevice) Write(bufs [][]byte, offset int) (count int, err error) {
 		packetBuffer := stack.NewPacketBuffer(stack.PacketBufferOptions{
 			Payload: buffer.MakeWithData(b),
 		})
-		if w.dispatcher != nil { //hiddify
+		if w.dispatcher != nil { //karing
 			w.dispatcher.DeliverNetworkPacket(networkProtocol, packetBuffer)
 		}
 		packetBuffer.DecRef()

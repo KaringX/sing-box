@@ -37,3 +37,33 @@ func (s *Box) InboundTunSuspend() (*tun.Inbound, *option.TunInboundOptions) {
 	}
 	return tunInbound, s.tunInboundOptions
 }
+
+func (s *Box) close() error {
+	s.logger.Info("box close") //karing
+	select {
+	case <-s.done: //karing
+		return nil
+	default:
+		break
+	}
+	err := s.scope.Close() //karing
+	//karing begin
+	s.logger.Info("box closed")
+	s.network = nil
+	s.endpoint = nil
+	s.inbound = nil
+	s.outbound = nil
+	s.service = nil
+	s.certificateProvider = nil
+	s.dnsTransport = nil
+	s.dnsRouter = nil
+	s.connection = nil
+	s.router = nil
+	s.referenceManager = nil
+	s.httpClientService = nil
+	s.ntpService = nil
+	s.internalService = nil
+	s.logger.Info("box closed")
+	//karing end
+	return err //karing
+}

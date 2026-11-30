@@ -4,6 +4,6 @@ import "time"
 
 const (
 	DHCPTTL                = time.Hour
-	DHCPTimeout            = 20 * time.Second // time.Minute //karing
-	DHCPFetchMaxFaildTimes = 5                //karing
+	DHCPTimeout            = 5 * time.Second
+	DHCPFetchMaxFaildTimes = 5 //karing
 )

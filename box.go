@@ -60,7 +60,7 @@ type Box struct {
 	httpClientService   adapter.LifecycleService
 	internalService     []adapter.LifecycleService
 	ntpService          *ntp.Service
-	scope               *adapter.Scope            //karing
+	scope               *adapter.Scope
 	tunTag              string                    //karing
 	tunInboundOptions   *option.TunInboundOptions //karing
 	done                chan struct{}             //karing
@@ -201,14 +201,15 @@ func New(options Options) (box *Box, err error) { //karing
 	service.MustRegister[log.Factory](ctx, logFactory)
 
 	var internalServices []adapter.LifecycleService
-	err = logFactory.Start() //karing
-	if err != nil {          //karing
+	//karing begin
+	err = logFactory.Start()
+	if err != nil {
 		return nil, E.Cause(err, "start logger")
 	}
-	logFactory.Logger().Info("box new")                 //karing
-	scope := adapter.NewScope(ctx, logFactory.Logger()) //karing
+	logFactory.Logger().Info("box new")
+	scope := adapter.NewScope(ctx, logFactory.Logger())
 
-	if needCacheFile { //karing
+	if needCacheFile {
 		cacheFile := cachefile.New(ctx, logFactory.NewLogger("cache-file"), common.PtrValueOrDefault(experimentalOptions.CacheFile))
 		service.MustRegister[adapter.CacheFile](ctx, cacheFile)
 		var internalServicesPre []adapter.LifecycleService
@@ -221,7 +222,7 @@ func New(options Options) (box *Box, err error) { //karing
 			}
 		}
 	}
-
+	//karing end
 	if experimentalOptions.Statistics != nil && experimentalOptions.Statistics.Enabled && len(experimentalOptions.Statistics.Path) > 0 { //karing
 		statistics, err := statistics.New(ctx, experimentalOptions.Statistics)
 		if err != nil {
@@ -306,9 +307,10 @@ func New(options Options) (box *Box, err error) { //karing
 		timeService = new(tls.TimeServiceWrapper)
 		service.MustRegister[ntp.TimeService](ctx, timeService)
 	}
-	var tunTag string                                 //karing
-	var tunInboundOptions *option.TunInboundOptions   //karing
-	for _, inboundOptions := range options.Inbounds { //karing
+	//karing begin
+	var tunTag string
+	var tunInboundOptions *option.TunInboundOptions
+	for _, inboundOptions := range options.Inbounds {
 		if inboundOptions.Type == C.TypeTun {
 			if inboundOptions.Options != nil {
 				tunTag = inboundOptions.Tag
@@ -318,6 +320,7 @@ func New(options Options) (box *Box, err error) { //karing
 			break
 		}
 	}
+	//karing end
 	for i, transportOptions := range dnsOptions.Servers {
 		var tag string
 		if transportOptions.Tag != "" {
@@ -335,10 +338,6 @@ func New(options Options) (box *Box, err error) { //karing
 		if err != nil {
 			return nil, E.Cause(err, "initialize DNS server[", i, "]")
 		}
-	}
-	err = dnsRouter.Initialize(dnsOptions.Rules)
-	if err != nil {
-		return nil, E.Cause(err, "initialize dns router")
 	}
 	for i, endpointOptions := range options.Endpoints {
 		var tag string
@@ -449,24 +448,6 @@ func New(options Options) (box *Box, err error) { //karing
 			return nil, E.Cause(err, "initialize certificate provider[", i, "]")
 		}
 	}
-	outboundManager.Initialize(func() (adapter.Outbound, error) {
-		return direct.NewOutbound(
-			ctx,
-			router,
-			logFactory.NewLogger("outbound/direct"),
-			"direct",
-			option.DirectOutboundOptions{},
-		)
-	})
-	dnsTransportManager.Initialize(func() (adapter.DNSTransport, error) {
-		return dnsTransportRegistry.CreateDNSTransport(
-			ctx,
-			logFactory.NewLogger("dns/local"),
-			"local",
-			C.DNSTypeLocal,
-			&option.LocalDNSServerOptions{},
-		)
-	})
 	httpClientManager.Initialize(func() (*httpclient.ManagedTransport, error) {
 		deprecated.Report(ctx, deprecated.OptionImplicitDefaultHTTPClient)
 		var httpClientOptions option.HTTPClientOptions
@@ -526,6 +507,38 @@ func New(options Options) (box *Box, err error) { //karing
 			WriteToSystem: ntpOptions.WriteToSystem,
 		})
 		timeService.TimeService = ntpService
+	}
+	err = outboundManager.Initialize(func() (adapter.Outbound, error) {
+		return direct.NewOutbound(
+			ctx,
+			router,
+			logFactory.NewLogger("outbound/direct"),
+			"direct",
+			option.DirectOutboundOptions{},
+		)
+	})
+	if err != nil {
+		return nil, err
+	}
+	err = dnsTransportManager.Initialize(func() (adapter.DNSTransport, error) {
+		return dnsTransportRegistry.CreateDNSTransport(
+			ctx,
+			logFactory.NewLogger("dns/local"),
+			"local",
+			C.DNSTypeLocal,
+			&option.LocalDNSServerOptions{},
+		)
+	})
+	if err != nil {
+		return nil, err
+	}
+	err = dnsRouter.Initialize(dnsOptions.Rules)
+	if err != nil {
+		return nil, E.Cause(err, "initialize dns router")
+	}
+	err = router.ValidateRuleActions()
+	if err != nil {
+		return nil, E.Cause(err, "initialize router")
 	}
 	return &Box{
 		network:             networkManager,
@@ -752,33 +765,8 @@ func (s *Box) start() error {
 }
 
 func (s *Box) Close() error {
-	s.logger.Info("box close") //karing
-	select {
-	case <-s.done: //karing
-		return nil
-	default:
-		break
-	}
-	err := s.scope.Close() //karing
-	//karing begin
-	s.logger.Info("box closed")
-	s.network = nil
-	s.endpoint = nil
-	s.inbound = nil
-	s.outbound = nil
-	s.service = nil
-	s.certificateProvider = nil
-	s.dnsTransport = nil
-	s.dnsRouter = nil
-	s.connection = nil
-	s.router = nil
-	s.referenceManager = nil
-	s.httpClientService = nil
-	s.ntpService = nil
-	s.internalService = nil
-	s.logger.Info("box closed")
-	//karing end
-	return err //karing
+	return s.close() //karing
+	//return s.scope.Close()      //karing
 }
 
 func (s *Box) Network() adapter.NetworkManager {

@@ -16,7 +16,20 @@ import (
 // -checklinkname does not inspect. This declaration must precede the linkname declarations.
 var _ *http.Transport
 
-func CloseHTTP2Connections(transport *http2.Transport) {
+// net/http/internal/http2.Transport
+type internalTransport struct {
+	t1       [2]uintptr // TransportConfig
+	connPool *clientConnPool
+}
+
+// net/http/internal/http2.clientConnPool
+type clientConnPool struct {
+	_     *internalTransport
+	mu    sync.Mutex
+	conns map[string][]unsafe.Pointer // key is host:port, value is []*ClientConn
+}
+
+func closeHTTP2Connections(transport *http2.Transport) {
 	h2Transport := transportFromH1Transport(transportInit(transport))
 	t := (*internalTransport)((*efaceWords)(unsafe.Pointer(&h2Transport)).data)
 	if t == nil {
