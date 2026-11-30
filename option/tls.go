@@ -133,7 +133,8 @@ type OutboundTLSOptions struct {
 	ECH                        *OutboundECHOptions                 `json:"ech,omitempty"`
 	UTLS                       *OutboundUTLSOptions                `json:"utls,omitempty"`
 	Reality                    *OutboundRealityOptions             `json:"reality,omitempty"`
-	TLSTricks                  *TLSTricksOptions                   `json:"tls_tricks,omitempty"` //hiddify
+	TLSTricks                  *TLSTricksOptions                   `json:"tls_tricks,omitempty"`                    //hiddify
+	RmRealityX25519MLKEM768    bool                                `json:"remove_reality_x25519mlkem768,omitempty"` //karing
 }
 
 type OutboundTLSOptionsContainer struct {
