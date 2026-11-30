@@ -110,5 +110,14 @@ func (d *Statistics) DBSize() int64 {
 	if err != nil {
 		return -1
 	}
-	return info.Size()
+	size := info.Size()
+	shm, err1 := os.Stat(d.dbPath + "-shm")
+	if err1 == nil {
+		size += shm.Size()
+	}
+	wal, err2 := os.Stat(d.dbPath + "-wal")
+	if err2 == nil {
+		size += wal.Size()
+	}
+	return size
 }
