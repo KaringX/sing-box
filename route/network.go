@@ -244,9 +244,11 @@ func (r *NetworkManager) Start(stage adapter.StartStage, scope *adapter.Scope) e
 			err := r.powerListener.Start()
 			monitor.Finish()
 			if err != nil {
-				return E.Cause(err, "start power listener")
+				r.logger.Warn("start power listener: ", err) //karing
+				//return E.Cause(err, "start power listener")
+			} else { //karing
+				scope.Add(r.powerListener.Close)
 			}
-			scope.Add(r.powerListener.Close)
 		}
 	}
 	return nil
