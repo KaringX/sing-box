@@ -43,35 +43,36 @@ func StderrCheckAndCapture() {
 	stderrLogFile.Truncate(0)
 	stderrLogFile.Seek(0, 0)
 	stderrLogFile.Sync()
-	if len(content) > 0 {
-		go func() {
-			var stack []string
-			index := strings.Index(content, "panic")
-			if index >= 0 {
-				lines := strings.Split(content[index:], "\n")
-				panicErrMessage := ""
-				findStack := false
-				for i, line := range lines {
-					line = strings.Trim(line, "\r\t\n")
-					if i == 0 {
-						panicErrMessage = line
-						continue
-					}
-					if strings.HasPrefix(line, "goroutine ") {
-						if findStack {
-							break
-						}
-						findStack = true
-					} else {
-						stack = append(stack, line)
-					}
+	if len(content) == 0 {
+		return
+	}
+	go func() {
+		var stack []string
+		index := strings.Index(content, "panic")
+		if index >= 0 {
+			lines := strings.Split(content[index:], "\n")
+			panicErrMessage := ""
+			findStack := false
+			for i, line := range lines {
+				line = strings.Trim(line, "\r\t\n")
+				if i == 0 {
+					panicErrMessage = line
+					continue
 				}
-				if len(stack) > 0 {
-					SentryCapturePanicMessage(panicErrMessage, "stderrLog", strings.Join(stack, "\n"))
+				if strings.HasPrefix(line, "goroutine ") {
+					if findStack {
+						break
+					}
+					findStack = true
+				} else {
+					stack = append(stack, line)
 				}
 			}
-		}()
-	}
+			if len(stack) > 0 {
+				SentryCapturePanicMessage(panicErrMessage, "stderrLog", strings.Join(stack, "\n"))
+			}
+		}
+	}()
 }
 func StderrWrite(content string) {
 	if stderrLogFile == nil {
