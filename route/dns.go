@@ -52,6 +52,10 @@ func (r *Router) HijackDNSPacket(ctx context.Context, payload []byte, writer N.P
 		r.logger.ErrorContext(ctx, E.Cause(err, "process DNS packet: unpack request"))
 		return
 	}
+	if len(message.Question) == 0 { //karing
+		r.logger.ErrorContext(ctx, E.Cause(nil, "process DNS packet: invalid empty question"))
+		return
+	}
 	r.searchProcessInfo(ctx, &metadata)
 	destination := metadata.Destination
 	metadata.Destination = M.Socksaddr{}
