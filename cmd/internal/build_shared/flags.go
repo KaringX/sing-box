@@ -9,7 +9,7 @@ func LinkerFlags(version string, debug bool) string {
 		"-checklinkname=0",
 	}
 	if !debug {
-		flags = append(flags, "-s", "-w", "-buildid=")
+		flags = append(flags, "-buildid=") //karing
 	}
 	return strings.Join(flags, " ")
 }
