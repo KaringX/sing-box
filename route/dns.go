@@ -53,7 +53,7 @@ func (r *Router) HijackDNSPacket(ctx context.Context, payload []byte, writer N.P
 		return
 	}
 	if len(message.Question) == 0 { //karing
-		r.logger.ErrorContext(ctx, E.Cause(nil, "process DNS packet: invalid empty question"))
+		r.logger.ErrorContext(ctx, "process DNS packet: invalid empty question")
 		return
 	}
 	r.searchProcessInfo(ctx, &metadata)
