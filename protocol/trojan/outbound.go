@@ -73,9 +73,6 @@ func NewOutbound(ctx context.Context, router adapter.Router, logger log.ContextL
 		if err != nil {
 			return empty, err //karing
 		}
-		if outbound.tlsConfig != nil { //karing
-			outbound.tlsDialer = tls.NewDialer(outboundDialer, outbound.tlsConfig)
-		}
 		if outbound.tlsConfig != nil {
 			outbound.tlsDialer = tls.NewDialer(outboundDialer, outbound.tlsConfig)
 		}
