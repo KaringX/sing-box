@@ -43,11 +43,11 @@ import (
 var _ ConfigCompat = (*RealityClientConfig)(nil)
 
 type RealityClientConfig struct {
-	logger               logger.ContextLogger //karing
-	RemoveX25519MLKEM768 bool                 //karing
-	uClient              *UTLSClientConfig
-	publicKey            []byte
-	shortID              [8]byte
+	logger                logger.ContextLogger //karing
+	uClient               *UTLSClientConfig
+	publicKey             []byte
+	shortID               [8]byte
+	SupportX25519MLKEM768 bool //karing
 }
 
 func NewRealityClient(ctx context.Context, logger logger.ContextLogger, serverAddress string, options option.OutboundTLSOptions) (Config, error) {
@@ -86,7 +86,7 @@ func newRealityClient(ctx context.Context, logger logger.ContextLogger, serverAd
 	}
 	copy(shortID[:], maxShortID[:decodedLen]) //karing
 
-	var config Config = &RealityClientConfig{logger, options.RmRealityX25519MLKEM768, uClient.(*UTLSClientConfig), publicKey, shortID} //karing
+	var config Config = &RealityClientConfig{logger, uClient.(*UTLSClientConfig), publicKey, shortID, options.Reality.SupportX25519MLKEM768} //karing
 	if options.KernelRx || options.KernelTx {
 		if !C.IsLinux {
 			return nil, E.New("kTLS is only supported on Linux")
@@ -155,7 +155,7 @@ func (e *RealityClientConfig) ClientHandshake(ctx context.Context, conn net.Conn
 	if err != nil {
 		return nil, err
 	}
-	if e.RemoveX25519MLKEM768 { //karing
+	if !e.SupportX25519MLKEM768 { //karing
 		for _, extension := range uConn.Extensions {
 			if ce, ok := extension.(*utls.SupportedCurvesExtension); ok {
 				ce.Curves = common.Filter(ce.Curves, func(curveID utls.CurveID) bool {
@@ -270,11 +270,11 @@ func realityClientFallback(ctx context.Context, logger logger.ContextLogger, uCo
 
 func (e *RealityClientConfig) Clone() Config {
 	return &RealityClientConfig{
-		e.logger,               //karing
-		e.RemoveX25519MLKEM768, //karing
+		e.logger, //karing
 		e.uClient.Clone().(*UTLSClientConfig),
 		e.publicKey,
 		e.shortID,
+		e.SupportX25519MLKEM768, //karing
 	}
 }
 
