@@ -2,6 +2,38 @@
 icon: material/alert-decagram
 ---
 
+#### 1.15.0-alpha.18
+
+* Add reauthentication support for Tailscale endpoint **1**
+* Fixes and improvements
+
+**1**:
+
+You can now reauthenticate a [Tailscale](/configuration/endpoint/tailscale/) endpoint without logging out
+through the graphical clients, the Dashboard, or `sing-box api tailscale reauthenticate`.
+
+#### 1.14.9
+
+* iOS/tvOS: Reject `tun.loopback_address` in App Store builds
+* Fixes and improvements
+
+#### 1.15.0-alpha.17
+
+* Update tailscale to v1.106.3
+* Fixes and improvements
+
+#### 1.14.8
+
+* Fixes and improvements
+
+#### 1.15.0-alpha.16
+
+* Fixes and improvements
+
+#### 1.14.7
+
+* Fixes and improvements
+
 #### 1.15.0-alpha.15
 
 * Fixes and improvements

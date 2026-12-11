@@ -12,6 +12,7 @@ type PlatformInterface interface {
 	CloseDefaultInterfaceMonitor(listener InterfaceUpdateListener) error
 	GetInterfaces() (NetworkInterfaceIterator, error)
 	UnderNetworkExtension() bool
+	UnderAppStore() bool
 	IncludeAllNetworks() bool
 	ReadWIFIState() *WIFIState
 	ClearDNSCache()
@@ -34,7 +35,7 @@ type PlatformInterface interface {
 }
 
 type AutoRedirectHandler interface {
-	JudgeFlow(ipProtocol int32, sourceAddress string, sourcePort int32, destinationAddress string, destinationPort int32, firstPacket []byte) (int32, error)
+	JudgeFlowFileDescriptor() (int32, error)
 	RedirectListenerFileDescriptor() (int32, error)
 	RouteAddressSetFileDescriptor() (int32, error)
 	WriteLog(level int32, message string)
