@@ -7,7 +7,6 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"github.com/sagernet/fswatch"
 	"github.com/sagernet/sing-box/adapter"
 	"github.com/sagernet/sing-box/common/srs"
 	C "github.com/sagernet/sing-box/constant"
@@ -35,6 +34,7 @@ type LocalRuleSet struct {
 	access     sync.Mutex
 	callbacks  list.List[adapter.RuleSetUpdateCallback]
 	refs       atomic.Int32
+	isAsset    bool //karing
 }
 
 func NewLocalRuleSet(ctx context.Context, logger logger.Logger, tag string, options option.RuleSet) (*LocalRuleSet, error) {
@@ -43,6 +43,7 @@ func NewLocalRuleSet(ctx context.Context, logger logger.Logger, tag string, opti
 		logger:     logger,
 		tag:        tag,
 		fileFormat: options.Format,
+		isAsset:options.LocalOptions.IsAsset //karing
 	}
 	if options.Type == C.RuleSetTypeInline {
 		if len(options.InlineOptions.Rules) == 0 {
@@ -56,32 +57,12 @@ func NewLocalRuleSet(ctx context.Context, logger logger.Logger, tag string, opti
 		/* karing
 		filePath := filemanager.BasePath(ctx, strings.ReplaceAll(options.LocalOptions.Path, C.RuleSetTagPlaceholder, tag))
 		filePath, _ = filepath.Abs(filePath)
+		*/
+		filePath := filemanager.WorkPath(ctx, options.LocalOptions.Path) //karing
 		ruleSet.path = filePath
 		err := ruleSet.reloadFile()
 		if err != nil {
 			return nil, err
-		}
-		*/
-		filePath := filemanager.WorkPath(ctx, options.LocalOptions.Path)  //karing
-		ruleSet.path = filePath                                           //karing
-		err := ruleSet.reloadFile(filePath, options.LocalOptions.IsAsset) //karing
-		if err != nil {
-			return nil, err
-		}
-		if options.LocalOptions.AutoReload { //karing
-			watcher, err := fswatch.NewWatcher(fswatch.Options{
-				Path: []string{filePath},
-				Callback: func(path string) {
-					uErr := ruleSet.reloadFile(path, options.LocalOptions.IsAsset) //karing
-					if uErr != nil {
-						logger.Error(E.Cause(uErr, "reload rule-set ", tag))
-					}
-				},
-			})
-			if err != nil {
-				return nil, err
-			}
-			ruleSet.watcher = watcher
 		}
 	}
 	return ruleSet, nil
@@ -108,13 +89,13 @@ func (s *LocalRuleSet) updateOnce() {
 	}
 }
 
-func (s *LocalRuleSet) reloadFile(isAsset bool) error {
+func (s *LocalRuleSet) reloadFile() error {
 	var ruleSet option.PlainRuleSetCompat
 	switch s.fileFormat {
 	case C.RuleSetFormatSource, "":
 		var content []byte //karing
 		var err error      //karing
-		if isAsset {       //karing
+		if s.isAsset {     //karing
 			router := service.FromContext[adapter.Router](s.ctx) //karing
 			if router == nil {
 				return E.New("router is nil")
@@ -132,7 +113,7 @@ func (s *LocalRuleSet) reloadFile(isAsset bool) error {
 		}
 
 	case C.RuleSetFormatBinary:
-		if isAsset { //karing
+		if s.isAsset { //karing
 			router := service.FromContext[adapter.Router](s.ctx) //karing
 			if router == nil {
 				return E.New("router is nil")

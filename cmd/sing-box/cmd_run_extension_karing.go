@@ -277,6 +277,10 @@ func (w *platformInterfaceWrapperImpl) UnderNetworkExtension() bool {
 	return false
 }
 
+func (p *platformInterfaceWrapperImpl) UnderAppStore() bool {
+	return false
+}
+
 func (w *platformInterfaceWrapperImpl) IncludeAllNetworks() bool {
 	return false
 }

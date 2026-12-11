@@ -175,9 +175,8 @@ func (r RuleSet) DescribeSchema(builder schema.Builder) (*schema.Node, error) {
 }
 
 type LocalRuleSet struct {
-	IsAsset    bool   `json:"is_asset,omitempty"`  //karing
-	AutoReload bool   `json:"auto_load,omitempty"` //karing
-	Path       string `json:"path,omitempty"`
+	IsAsset bool   `json:"is_asset,omitempty"` //karing
+	Path    string `json:"path,omitempty"`
 }
 
 type RemoteRuleSet struct {
