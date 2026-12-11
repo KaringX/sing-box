@@ -43,11 +43,12 @@ import (
 var _ ConfigCompat = (*RealityClientConfig)(nil)
 
 type RealityClientConfig struct {
-	logger                logger.ContextLogger //karing
+	ctx                   context.Context
 	uClient               *UTLSClientConfig
 	publicKey             []byte
 	shortID               [8]byte
-	SupportX25519MLKEM768 bool //karing
+	logger                logger.ContextLogger //karing
+	SupportX25519MLKEM768 bool                 //karing
 }
 
 func NewRealityClient(ctx context.Context, logger logger.ContextLogger, serverAddress string, options option.OutboundTLSOptions) (Config, error) {
@@ -86,7 +87,7 @@ func newRealityClient(ctx context.Context, logger logger.ContextLogger, serverAd
 	}
 	copy(shortID[:], maxShortID[:decodedLen]) //karing
 
-	var config Config = &RealityClientConfig{logger, uClient.(*UTLSClientConfig), publicKey, shortID, options.Reality.SupportX25519MLKEM768} //karing
+	var config Config = &RealityClientConfig{ctx, uClient.(*UTLSClientConfig), publicKey, shortID, logger, options.Reality.SupportX25519MLKEM768} //karing
 	if options.KernelRx || options.KernelTx {
 		if !C.IsLinux {
 			return nil, E.New("kTLS is only supported on Linux")
@@ -229,20 +230,28 @@ func (e *RealityClientConfig) ClientHandshake(ctx context.Context, conn net.Conn
 	}
 
 	if !verifier.verified {
-		realityClientFallback(ctx, e.logger, uConn, e.uClient.ServerName(), e.uClient.id)
-		return nil, E.New("reality verification failed")
+		go realityClientFallback(e.ctx, e.HandshakeTimeout(), uConn, e.uClient.ServerName(), e.uClient.id)
+		return nil, errRealityVerificationFailed
+
 	}
 
 	return &realityClientConnWrapper{uConn}, nil
 }
 
-func realityClientFallback(ctx context.Context, logger logger.ContextLogger, uConn net.Conn, serverName string, fingerprint utls.ClientHelloID) { //karing
+func realityClientFallback(ctx context.Context, logger logger.ContextLogger, timeout time.Duration, uConn net.Conn, serverName string, fingerprint utls.ClientHelloID) { //karing
+	if timeout > 0 {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, timeout)
+		defer cancel()
+	}
 	defer uConn.Close()
-	client := &http.Client{
-		Transport: &http2.Transport{
-			DialTLSContext: func(ctx context.Context, network, addr string, config *tls.Config) (net.Conn, error) {
-				return uConn, nil
-			},
+	stop := context.AfterFunc(ctx, func() {
+		uConn.Close()
+	})
+	defer stop()
+	transport := &http2.Transport{
+		DialTLSContext: func(ctx context.Context, network, addr string, config *tls.Config) (net.Conn, error) {
+			return uConn, nil
 		},
 	}
 	serverAddress := M.ParseSocksaddrHostPort(serverName, 0)
@@ -257,7 +266,7 @@ func realityClientFallback(ctx context.Context, logger logger.ContextLogger, uCo
 	}
 	request.Header.Set("User-Agent", fingerprint.Client)
 	request.AddCookie(&http.Cookie{Name: "padding", Value: strings.Repeat("0", mRand.Intn(32)+30)})
-	response, err := client.Do(request)
+	response, err := transport.RoundTrip(request)
 	if err != nil || response == nil { //karing
 		logger.WarnContext(ctx, "realityClientFallback response failed:", serverName, " ", err) //karing
 		return
@@ -270,10 +279,11 @@ func realityClientFallback(ctx context.Context, logger logger.ContextLogger, uCo
 
 func (e *RealityClientConfig) Clone() Config {
 	return &RealityClientConfig{
-		e.logger, //karing
+		e.ctx,
 		e.uClient.Clone().(*UTLSClientConfig),
 		e.publicKey,
 		e.shortID,
+		e.logger,                //karing
 		e.SupportX25519MLKEM768, //karing
 	}
 }

@@ -5,6 +5,7 @@ import (
 	"net"
 	"net/netip"
 	"os"
+	"runtime"
 	"strings"
 	"syscall"
 
@@ -126,7 +127,10 @@ func (l *Listener) loopUDPIn() {
 			}
 		}
 	}
-	var buffer *buf.Buffer
+	var (
+		buffer    *buf.Buffer
+		readCount int
+	)
 	if !l.threadUnsafePacketWriter {
 		buffer = buf.NewPacket()
 		defer buffer.Release()
@@ -155,6 +159,11 @@ func (l *Listener) loopUDPIn() {
 			}
 			buffer.Truncate(n)
 			l.oobPacketHandler.NewPacket(buffer, oob[:oobN], M.SocksaddrFromNetIP(addr).Unwrap())
+			readCount++
+			if readCount == sBufio.DefaultPacketReadBatchSize {
+				readCount = 0
+				runtime.Gosched()
+			}
 		}
 	} else {
 		for {
@@ -177,6 +186,11 @@ func (l *Listener) loopUDPIn() {
 			}
 			buffer.Truncate(n)
 			l.packetHandler.NewPacket(buffer, M.SocksaddrFromNetIP(addr).Unwrap())
+			readCount++
+			if readCount == sBufio.DefaultPacketReadBatchSize {
+				readCount = 0
+				runtime.Gosched()
+			}
 		}
 	}
 }
@@ -197,7 +211,11 @@ func (l *Listener) loopUDPInBatch(handler adapter.PacketBatchHandler, readWaiter
 			l.logger.Error("udp listener closed: ", err)
 			return
 		}
+		fullBatch := len(buffers) == readWaitOptions.BatchSize
 		handler.NewPacketBatch(buffers, sources)
+		if fullBatch {
+			runtime.Gosched()
+		}
 	}
 }
 

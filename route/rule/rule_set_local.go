@@ -31,7 +31,7 @@ type LocalRuleSet struct {
 	tag        string
 	content    atomic.Pointer[ruleSetContent]
 	fileFormat string
-	watcher    *fswatch.Watcher
+	path       string
 	access     sync.Mutex
 	callbacks  list.List[adapter.RuleSetUpdateCallback]
 	refs       atomic.Int32
@@ -56,10 +56,14 @@ func NewLocalRuleSet(ctx context.Context, logger logger.Logger, tag string, opti
 		/* karing
 		filePath := filemanager.BasePath(ctx, strings.ReplaceAll(options.LocalOptions.Path, C.RuleSetTagPlaceholder, tag))
 		filePath, _ = filepath.Abs(filePath)
-		err := ruleSet.reloadFile(filePath)
+		ruleSet.path = filePath
+		err := ruleSet.reloadFile()
+		if err != nil {
+			return nil, err
+		}
 		*/
-
 		filePath := filemanager.WorkPath(ctx, options.LocalOptions.Path)  //karing
+		ruleSet.path = filePath                                           //karing
 		err := ruleSet.reloadFile(filePath, options.LocalOptions.IsAsset) //karing
 		if err != nil {
 			return nil, err
@@ -92,16 +96,19 @@ func (s *LocalRuleSet) String() string {
 }
 
 func (s *LocalRuleSet) StartContext(ctx context.Context, startContext *adapter.HTTPStartContext) error {
-	if s.watcher != nil {
-		err := s.watcher.Start()
-		if err != nil {
-			s.logger.Error(E.Cause(err, "watch rule-set file"))
-		}
-	}
 	return nil
 }
 
-func (s *LocalRuleSet) reloadFile(path string, isAsset bool) error { //karing
+func (s *LocalRuleSet) updateOnce() {
+	err := s.reloadFile()
+	if err != nil {
+		s.logger.Error(E.Cause(err, "reload rule-set ", s.tag))
+	} else {
+		s.Cleanup()
+	}
+}
+
+func (s *LocalRuleSet) reloadFile(isAsset bool) error {
 	var ruleSet option.PlainRuleSetCompat
 	switch s.fileFormat {
 	case C.RuleSetFormatSource, "":
@@ -112,12 +119,12 @@ func (s *LocalRuleSet) reloadFile(path string, isAsset bool) error { //karing
 			if router == nil {
 				return E.New("router is nil")
 			}
-			content, err = router.GetAssetContent(path)
+			content, err = router.GetAssetContent(s.path)
 		} else { //karing
-			content, err = filemanager.ReadFile(s.ctx, path)
-		}
-		if err != nil {
-			return err
+			content, err = filemanager.ReadFile(s.ctx, s.path)
+			if err != nil {
+				return err
+			}
 		}
 		ruleSet, err = json.UnmarshalExtended[option.PlainRuleSetCompat](content)
 		if err != nil {
@@ -130,7 +137,7 @@ func (s *LocalRuleSet) reloadFile(path string, isAsset bool) error { //karing
 			if router == nil {
 				return E.New("router is nil")
 			}
-			content, err := router.GetAssetContent(path)
+			content, err := router.GetAssetContent(s.path)
 			if err != nil {
 				return err
 			}
@@ -140,7 +147,7 @@ func (s *LocalRuleSet) reloadFile(path string, isAsset bool) error { //karing
 				return err
 			}
 		} else { //karing
-			setFile, err := filemanager.Open(s.ctx, path)
+			setFile, err := filemanager.Open(s.ctx, s.path)
 			if err != nil {
 				return err
 			}
@@ -150,6 +157,7 @@ func (s *LocalRuleSet) reloadFile(path string, isAsset bool) error { //karing
 				return err
 			}
 		}
+
 	default:
 		return E.New("unknown rule-set format: ", s.fileFormat)
 	}
@@ -223,7 +231,7 @@ func (s *LocalRuleSet) UnregisterCallback(element *list.Element[adapter.RuleSetU
 func (s *LocalRuleSet) Close() error {
 	s.watcher = nil //karing
 	s.content.Store(&ruleSetContent{})
-	return common.Close(common.PtrOrNil(s.watcher))
+	return nil
 }
 
 func (s *LocalRuleSet) Match(metadata *adapter.InboundContext) bool {

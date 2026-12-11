@@ -81,10 +81,13 @@ func NewURLTest(ctx context.Context, router adapter.Router, logger log.ContextLo
 	if len(options.Default) > 0 && !slices.Contains(outbound.tags, options.Default) { //karing
 		return nil, E.New("default tag not found")
 	}
-	for i, tag := range outbound.tags {
-		if slices.Contains(outbound.tags[:i], tag) {
+	tagSet := make(map[string]struct{}, len(outbound.tags))
+	for _, tag := range outbound.tags {
+		_, loaded := tagSet[tag]
+		if loaded {
 			return nil, E.New("duplicate tag: ", tag)
 		}
+		tagSet[tag] = struct{}{}
 	}
 	return outbound, nil
 }
