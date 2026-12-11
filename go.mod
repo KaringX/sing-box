@@ -112,19 +112,19 @@ replace github.com/Diniboy1123/connect-ip-go => github.com/shtorm-7/connect-ip-g
 //replace github.com/metacubex/mihomo => github.com/KaringX/clash v0.0.0-20241101044429-f71df89d4091
 
 //go get github.com/KaringX/sing@a5ccca51fe8a39390591cf9480ffebb9f0c3fc61
-replace github.com/sagernet/sing => github.com/KaringX/sing v0.5.0-alpha.11.0.20261130033610-a800dd9905b6 //karing_v0.9.7
+replace github.com/sagernet/sing => github.com/KaringX/sing v0.5.0-alpha.11.0.20261211024156-5e1eb873ffb9 //karing_v0.9.7
 
 //replace github.com/sagernet/sing => ../../KaringX/sing
 
-replace github.com/sagernet/sing-quic => github.com/KaringX/sing-quic v0.2.0-beta.12.0.20261130033938-fce3e081ddb3 //karing_v0.7.2
+replace github.com/sagernet/sing-quic => github.com/KaringX/sing-quic v0.2.0-beta.12.0.20261211025741-27a186f6de59 //karing_v0.7.2
 
 //replace github.com/sagernet/sing-quic => ../../KaringX/sing-quic
 
-replace github.com/sagernet/quic-go => github.com/KaringX/quic-go v0.49.0-beta.1.0.20261130032904-8c82f9ab90da //karing_v0.61.0-sing-box-mod.15
+replace github.com/sagernet/quic-go => github.com/KaringX/quic-go v0.49.0-beta.1.0.20261211023749-f046381f4d08 //karing_v0.61.0-sing-box-mod.16
 
 //replace github.com/sagernet/quic-go => ../../KaringX/quic-go
 
-replace github.com/sagernet/sing-tun => github.com/KaringX/sing-tun v0.6.2-0.20261130040032-3eed09da72ad //karing_v0.9.7
+replace github.com/sagernet/sing-tun => github.com/KaringX/sing-tun v0.6.2-0.20261211030050-f0ec09c087d4 //karing_v0.9.7
 
 //replace github.com/sagernet/sing-tun => ../../KaringX/sing-tun
 
@@ -136,7 +136,7 @@ replace github.com/sagernet/tailscale => github.com/KaringX/tailscale v1.80.3-mo
 
 //replace github.com/sagernet/tailscale => ../../KaringX/tailscale
 
-replace github.com/sagernet/sing-vmess => github.com/KaringX/sing-vmess v0.2.8-0.20261130034806-b41fb771b32d //v0.2.9
+replace github.com/sagernet/sing-vmess => github.com/KaringX/sing-vmess v0.2.8-0.20261211030329-1dc9c7d93023 //v0.2.9
 
 //replace github.com/sagernet/sing-vmess => ../../KaringX/sing-vmess
 

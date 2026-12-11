@@ -43,7 +43,7 @@ func NewLocalRuleSet(ctx context.Context, logger logger.Logger, tag string, opti
 		logger:     logger,
 		tag:        tag,
 		fileFormat: options.Format,
-		isAsset:options.LocalOptions.IsAsset //karing
+		isAsset:    options.LocalOptions.IsAsset, //karing
 	}
 	if options.Type == C.RuleSetTypeInline {
 		if len(options.InlineOptions.Rules) == 0 {
@@ -210,7 +210,6 @@ func (s *LocalRuleSet) UnregisterCallback(element *list.Element[adapter.RuleSetU
 }
 
 func (s *LocalRuleSet) Close() error {
-	s.watcher = nil //karing
 	s.content.Store(&ruleSetContent{})
 	return nil
 }

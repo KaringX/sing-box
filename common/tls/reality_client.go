@@ -230,7 +230,7 @@ func (e *RealityClientConfig) ClientHandshake(ctx context.Context, conn net.Conn
 	}
 
 	if !verifier.verified {
-		go realityClientFallback(e.ctx, e.HandshakeTimeout(), uConn, e.uClient.ServerName(), e.uClient.id)
+		go realityClientFallback(e.ctx, e.logger, e.HandshakeTimeout(), uConn, e.uClient.ServerName(), e.uClient.id) //karing
 		return nil, errRealityVerificationFailed
 
 	}
