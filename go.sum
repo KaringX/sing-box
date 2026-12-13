@@ -293,10 +293,10 @@ github.com/sagernet/bbolt v0.0.0-20261124060517-2ab7bd6d2bff h1:A3yzdwayzHZ9VW0H
 github.com/sagernet/bbolt v0.0.0-20261124060517-2ab7bd6d2bff/go.mod h1:7/qFPFH5fqK5XQeY8EA1Qpaly08Av77p38Zt50ieQww=
 github.com/sagernet/cors v1.2.1 h1:Cv5Z8y9YSD6Gm+qSpNrL3LO4lD3eQVvbFYJSG7JCMHQ=
 github.com/sagernet/cors v1.2.1/go.mod h1:O64VyOjjhrkLmQIjF4KGRrJO/5dVXFdpEmCW/eISRAI=
-github.com/sagernet/cronet-go v0.0.0-20261126083600-ccefd17767e7 h1:6CgKRtLYPHoiXcOHomImjCpyp11CkdS7ldu/kDdiwZY=
-github.com/sagernet/cronet-go v0.0.0-20261126083600-ccefd17767e7/go.mod h1:T/mwtrpC4JlWfScw73CmSBvHzIvc7BatQ1MhRr+cYNw=
-github.com/sagernet/cronet-go/all v0.0.0-20261126083600-ccefd17767e7 h1:iemU7kKFU+LBCA0YfIWqXQ32FUqLFAbRlkWPkmsmxOU=
-github.com/sagernet/cronet-go/all v0.0.0-20261126083600-ccefd17767e7/go.mod h1:yifr+u0roKtR/8PSInYMA+lan48Uynppy24JdYAmQmY=
+github.com/sagernet/cronet-go v0.0.0-20260807162344-ec9a39c5ba3b h1:SfX10lRxbq9ixHm4OZ4/7q+TSpK4Gh0lEVrPaIAB/K0=
+github.com/sagernet/cronet-go v0.0.0-20260807162344-ec9a39c5ba3b/go.mod h1:T/mwtrpC4JlWfScw73CmSBvHzIvc7BatQ1MhRr+cYNw=
+github.com/sagernet/cronet-go/all v0.0.0-20260807162344-ec9a39c5ba3b h1:ilEtBdfFgdHmCY3q/Gzp3wRDILYAT8wOh+jVAEAT77U=
+github.com/sagernet/cronet-go/all v0.0.0-20260807162344-ec9a39c5ba3b/go.mod h1:Mr2MlNGQYovxvSPGo0+HEgXJ+uITwvPMtp7kdZO8T9w=
 github.com/sagernet/cronet-go/lib/android_386 v0.0.0-20261126082848-2767273ce7ab h1:mwcuDINCXTj3SwluCazKALRKwLKyh9JYUcMCLirI+Bw=
 github.com/sagernet/cronet-go/lib/android_386 v0.0.0-20261126082848-2767273ce7ab/go.mod h1:XXDwdjX/T8xftoeJxQmbBoYXZp8MAPFR2CwbFuTpEtw=
 github.com/sagernet/cronet-go/lib/android_amd64 v0.0.0-20261126082848-2767273ce7ab h1:Dy6GwDJPCYhpRLDJRJH52UwmY/uDflvrapIc0ojAeDM=

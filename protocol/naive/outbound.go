@@ -291,7 +291,7 @@ func (h *Outbound) InterfaceUpdated(ctx context.Context) {
 	}
 	//karing //github.com/sagernet/cronet-go v0.0.0-20260912104727-0d28acc44093 naive does not work
 	h.client.Engine().CloseAllConnections() //karing
-	//h.client.CloseAllConnections() //karing
+	//h.client.CloseAllConnections() //karing h.client.CloseAllConnections() cause crash
 }
 
 func (h *Outbound) SetKeepIdleConnections(keep bool) {
@@ -307,7 +307,10 @@ func (h *Outbound) CloseIdleConnections() {
 	h.streamAccess.Lock()
 	defer h.streamAccess.Unlock()
 	if h.streams == 0 {
-		h.client.CloseAllConnections()
+		if h.client != nil { //karing
+			h.client.Engine().CloseAllConnections()
+		}
+		//h.client.CloseAllConnections() //karing h.client.CloseAllConnections() cause crash
 	}
 }
 
@@ -329,7 +332,10 @@ func (h *Outbound) releaseStream(keepSession bool) {
 	defer h.streamAccess.Unlock()
 	h.streams--
 	if h.closeIdle && !keepSession && h.streams == 0 {
-		h.client.CloseAllConnections()
+		if h.client != nil { //karing
+			h.client.Engine().CloseAllConnections()
+		}
+		//h.client.CloseAllConnections() //karing h.client.CloseAllConnections() cause crash
 	}
 }
 

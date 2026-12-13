@@ -145,9 +145,9 @@ replace github.com/sagernet/wireguard-go => github.com/shtorm-7/wireguard-go v0.
 //replace github.com/sagernet/wireguard-go => ../../KaringX/wireguard-go
 
 //github.com/sagernet/cronet-go v0.0.0-20260912104727-0d28acc44093 naive does not work
-//replace github.com/sagernet/cronet-go => github.com/sagernet/cronet-go v0.0.0-20260807162344-ec9a39c5ba3b
+replace github.com/sagernet/cronet-go => github.com/sagernet/cronet-go v0.0.0-20260807162344-ec9a39c5ba3b
 
-//replace github.com/sagernet/cronet-go/all => github.com/sagernet/cronet-go/all v0.0.0-20260807162344-ec9a39c5ba3b
+replace github.com/sagernet/cronet-go/all => github.com/sagernet/cronet-go/all v0.0.0-20260807162344-ec9a39c5ba3b
 
 replace github.com/metacubex/sing-shadowsocks2 => github.com/Restia-Ashbell/sing-shadowsocks2 v0.0.0-20250606153500-31ef7b14aaa6
 
