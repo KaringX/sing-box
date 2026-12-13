@@ -244,8 +244,8 @@ func (h *Outbound) Start(stage adapter.StartStage, scope *adapter.Scope) error {
 	}
 	err := h.client.Start()
 	if err != nil {
-		h.SetParseErr(E.Cause(err, "failed to start naive client: %w")) //karing
-		return nil                                                      //karing
+		h.SetParseErr(E.Cause(err, "failed to start naive client")) //karing
+		return nil                                                  //karing
 	}
 	scope.Add(h.client.Close)
 	h.logger.Info("NaiveProxy started, version: ", h.client.Engine().Version())
@@ -290,7 +290,10 @@ func (h *Outbound) InterfaceUpdated(ctx context.Context) {
 		return
 	}
 	//karing //github.com/sagernet/cronet-go v0.0.0-20260912104727-0d28acc44093 naive does not work
-	h.client.Engine().CloseAllConnections() //karing
+	if h.GetParseErr() == nil { //karing
+		h.client.Engine().CloseAllConnections()
+	}
+
 	//h.client.CloseAllConnections() //karing h.client.CloseAllConnections() cause crash
 }
 
@@ -307,7 +310,7 @@ func (h *Outbound) CloseIdleConnections() {
 	h.streamAccess.Lock()
 	defer h.streamAccess.Unlock()
 	if h.streams == 0 {
-		if h.client != nil { //karing
+		if h.client != nil && h.GetParseErr() == nil { //karing
 			h.client.Engine().CloseAllConnections()
 		}
 		//h.client.CloseAllConnections() //karing h.client.CloseAllConnections() cause crash
@@ -332,7 +335,7 @@ func (h *Outbound) releaseStream(keepSession bool) {
 	defer h.streamAccess.Unlock()
 	h.streams--
 	if h.closeIdle && !keepSession && h.streams == 0 {
-		if h.client != nil { //karing
+		if h.client != nil && h.GetParseErr() == nil { //karing
 			h.client.Engine().CloseAllConnections()
 		}
 		//h.client.CloseAllConnections() //karing h.client.CloseAllConnections() cause crash
