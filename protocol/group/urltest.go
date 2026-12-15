@@ -488,7 +488,7 @@ func (g *URLTestGroup) urlTest(ctx context.Context, force bool) (map[string]adap
 	if g.checking.Swap(true) {
 		return make(map[string]adapter.URLTestResult), nil //karing
 	}
-	if g.skipTest { //karing
+	if g.skipTest && !force { //karing
 		if g.testTimes != 0 {
 			g.checking.Store(false)
 			g.performUpdateCheck(false)
