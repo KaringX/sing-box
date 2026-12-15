@@ -1497,14 +1497,13 @@ response:
 	printResult()
 	if len(responseAddrs) > 0 {
 		laterString := F.MakeLaterString(func() (s string) { //karing
-			defer func() {
-				v := recover()
-				if v != nil {
-					r.logger.ErrorContext(ctx, "panic on makeLaterString")
-					s = "panic on makeLaterString"
-				}
-			}()
-			return strings.Join(F.MapToString(responseAddrs), " ")
+			// Avoid Addr.String: it dereferences the zone handle, and a corrupted
+			// handle is an unrecoverable fault. As16 never touches the zone.
+			parts := make([]string, 0, len(responseAddrs))
+			for _, addr := range responseAddrs {
+				parts = append(parts, netip.AddrFrom16(addr.As16()).Unmap().String())
+			}
+			return strings.Join(parts, " ")
 		})
 		r.logger.InfoContext(ctx, "lookup succeed for ", domain, ": ", laterString) //karing
 	}

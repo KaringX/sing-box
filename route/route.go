@@ -974,7 +974,12 @@ func (r *Router) actionResolve(ctx context.Context, metadata *adapter.InboundCon
 		}
 		metadata.DestinationAddresses = addresses
 		laterString := F.MakeLaterString(func() string { //karing
-			return strings.Join(F.MapToString(metadata.DestinationAddresses), " ")
+			// As16 avoids dereferencing a possibly corrupted zone handle
+			parts := make([]string, 0, len(metadata.DestinationAddresses))
+			for _, addr := range metadata.DestinationAddresses {
+				parts = append(parts, netip.AddrFrom16(addr.As16()).Unmap().String())
+			}
+			return strings.Join(parts, " ")
 		})
 		r.logger.DebugContext(ctx, "resolved [", laterString, "]") //karing
 	}
