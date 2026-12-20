@@ -4,10 +4,11 @@ package tailssh
 
 import (
 	"os"
+	"sync"
 	"syscall"
 
 	"github.com/sagernet/sing-box/adapter"
-	"github.com/sagernet/sing/common"
+	E "github.com/sagernet/sing/common/exceptions"
 )
 
 type platformShellBackend struct {
@@ -26,9 +27,10 @@ func (b *platformShellBackend) OpenSession(request shellRequest) (shellSession, 
 	}
 	master := os.NewFile(uintptr(dupFd), "pty-master")
 	shellSession := &platformShellSession{
-		session: session,
-		master:  master,
-		isPty:   request.Term != "",
+		session:      session,
+		closeSession: sync.OnceValue(session.Close),
+		master:       master,
+		isPty:        request.Term != "",
 	}
 	if shellSession.isPty && (request.WidthPixels > 0 || request.HeightPixels > 0) {
 		_ = SetWinsize(int(master.Fd()), request.Rows, request.Cols, request.WidthPixels, request.HeightPixels)
@@ -41,9 +43,10 @@ func (b *platformShellBackend) Close() error {
 }
 
 type platformShellSession struct {
-	session adapter.ShellSession
-	master  *os.File
-	isPty   bool
+	session      adapter.ShellSession
+	closeSession func() error
+	master       *os.File
+	isPty        bool
 }
 
 func (s *platformShellSession) Read(p []byte) (int, error) {
@@ -55,7 +58,7 @@ func (s *platformShellSession) Write(p []byte) (int, error) {
 }
 
 func (s *platformShellSession) Close() error {
-	return common.Close(s.master, s.session)
+	return E.Errors(s.master.Close(), s.closeSession())
 }
 
 func (s *platformShellSession) CloseWrite() error {
@@ -80,6 +83,10 @@ func (s *platformShellSession) Resize(rows, cols, widthPixels, heightPixels uint
 
 func (s *platformShellSession) Signal(sig int) error {
 	return s.session.Signal(int32(sig))
+}
+
+func (s *platformShellSession) Kill() error {
+	return s.closeSession()
 }
 
 func (s *platformShellSession) Wait() (uint32, error) {
