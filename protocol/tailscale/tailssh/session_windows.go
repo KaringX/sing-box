@@ -245,6 +245,7 @@ type windowsShellSession struct {
 	console       *conpty.PseudoConsole
 	input         io.WriteCloser
 	output        io.ReadCloser
+	stderr        *os.File
 	process       windows.Handle
 	userResource  io.Closer
 	done          chan struct{}
@@ -293,9 +294,9 @@ func openConPTYSession(request shellRequest, shell string, userToken windows.Tok
 	}, nil
 }
 
-func openPipeSession(request shellRequest, shell string, userToken windows.Token) (*windowsShellSession, error) {
+func openPipeSession(request shellRequest, shell string, userToken windows.Token) (_ *windowsShellSession, err error) {
 	var stdinR, stdinW windows.Handle
-	err := windows.CreatePipe(&stdinR, &stdinW, nil, 0)
+	err = windows.CreatePipe(&stdinR, &stdinW, nil, 0)
 	if err != nil {
 		return nil, E.Cause(err, "create stdin pipe")
 	}
@@ -306,46 +307,54 @@ func openPipeSession(request shellRequest, shell string, userToken windows.Token
 		windows.CloseHandle(stdinW)
 		return nil, E.Cause(err, "create stdout pipe")
 	}
-	// Give stderr its own handle: SetStdHandles takes ownership of each handle it
-	// receives and StartupInfoBuilder.Close closes StdOutput and StdErr separately,
-	// so passing stdoutW twice would CloseHandle the same value twice.
+	var stderr *os.File
+	defer func() {
+		if err != nil {
+			windows.CloseHandle(stdinW)
+			windows.CloseHandle(stdoutR)
+			if stderr != nil {
+				stderr.Close()
+			}
+		}
+	}()
 	var stderrW windows.Handle
-	currentProcess := windows.CurrentProcess()
-	err = windows.DuplicateHandle(currentProcess, stdoutW, currentProcess, &stderrW, 0, false, windows.DUPLICATE_SAME_ACCESS)
+	if request.Term != "" {
+		// Keep terminal output merged when ConPTY is unavailable.
+		currentProcess := windows.CurrentProcess()
+		err = windows.DuplicateHandle(currentProcess, stdoutW, currentProcess, &stderrW, 0, false, windows.DUPLICATE_SAME_ACCESS)
+	} else {
+		var stderrR windows.Handle
+		err = windows.CreatePipe(&stderrR, &stderrW, nil, 0)
+		if err == nil {
+			stderr = os.NewFile(uintptr(stderrR), "pipe-stderr")
+		}
+	}
 	if err != nil {
 		windows.CloseHandle(stdinR)
-		windows.CloseHandle(stdinW)
-		windows.CloseHandle(stdoutR)
 		windows.CloseHandle(stdoutW)
-		return nil, E.Cause(err, "duplicate stderr handle")
+		return nil, E.Cause(err, "set up stderr")
 	}
 	var startupInfoBuilder winutil.StartupInfoBuilder
 	err = startupInfoBuilder.SetStdHandles(stdinR, stdoutW, stderrW)
 	if err != nil {
 		windows.CloseHandle(stdinR)
-		windows.CloseHandle(stdinW)
-		windows.CloseHandle(stdoutR)
 		windows.CloseHandle(stdoutW)
 		windows.CloseHandle(stderrW)
 		return nil, E.Cause(err, "set std handles")
 	}
+	defer startupInfoBuilder.Close()
 	startupInfo, inheritHandles, createProcessFlags, err := startupInfoBuilder.Resolve()
 	if err != nil {
-		startupInfoBuilder.Close()
-		windows.CloseHandle(stdinW)
-		windows.CloseHandle(stdoutR)
 		return nil, E.Cause(err, "resolve startup info")
 	}
 	process, err := createShellProcess(shell, request, startupInfo, inheritHandles, createProcessFlags, userToken)
-	startupInfoBuilder.Close()
 	if err != nil {
-		windows.CloseHandle(stdinW)
-		windows.CloseHandle(stdoutR)
 		return nil, err
 	}
 	return &windowsShellSession{
 		input:   os.NewFile(uintptr(stdinW), "pipe-stdin"),
 		output:  os.NewFile(uintptr(stdoutR), "pipe-stdout"),
+		stderr:  stderr,
 		process: process,
 	}, nil
 }
@@ -378,6 +387,10 @@ func (s *windowsShellSession) WriteTo(w io.Writer) (int64, error) {
 
 func (s *windowsShellSession) Write(p []byte) (int, error) {
 	return s.input.Write(p)
+}
+
+func (s *windowsShellSession) Stderr() *os.File {
+	return s.stderr
 }
 
 func (s *windowsShellSession) Resize(rows, cols, _, _ uint16) error {
@@ -428,6 +441,9 @@ func (s *windowsShellSession) Close() error {
 		s.Kill()
 	}
 	s.output.Close()
+	if s.stderr != nil {
+		s.stderr.Close()
+	}
 	s.input.Close()
 	<-s.done
 	windows.CloseHandle(s.process)

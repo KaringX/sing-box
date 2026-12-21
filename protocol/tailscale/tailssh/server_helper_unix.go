@@ -109,7 +109,7 @@ func platformEnvironment(_ *adapter.PlatformUser) []string {
 }
 
 func sftpCommand(sftpPath, _ string) string {
-	return sftpPath + " 2>/dev/null"
+	return sftpPath
 }
 
 func sshSignalToSyscall(sig gliderssh.Signal) int {

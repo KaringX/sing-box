@@ -25,12 +25,22 @@ func (b *platformShellBackend) OpenSession(request shellRequest) (shellSession, 
 		session.Close()
 		return nil, err
 	}
+	syscall.CloseOnExec(dupFd)
 	master := os.NewFile(uintptr(dupFd), "pty-master")
 	shellSession := &platformShellSession{
 		session:      session,
 		closeSession: sync.OnceValue(session.Close),
 		master:       master,
 		isPty:        request.Term != "",
+	}
+	if stderrFD := session.StderrFD(); stderrFD >= 0 {
+		fd, err := syscall.Dup(int(stderrFD))
+		if err != nil {
+			shellSession.Close()
+			return nil, err
+		}
+		syscall.CloseOnExec(fd)
+		shellSession.stderr = os.NewFile(uintptr(fd), "shell-stderr")
 	}
 	if shellSession.isPty && (request.WidthPixels > 0 || request.HeightPixels > 0) {
 		_ = SetWinsize(int(master.Fd()), request.Rows, request.Cols, request.WidthPixels, request.HeightPixels)
@@ -46,6 +56,7 @@ type platformShellSession struct {
 	session      adapter.ShellSession
 	closeSession func() error
 	master       *os.File
+	stderr       *os.File
 	isPty        bool
 }
 
@@ -57,7 +68,14 @@ func (s *platformShellSession) Write(p []byte) (int, error) {
 	return s.master.Write(p)
 }
 
+func (s *platformShellSession) Stderr() *os.File {
+	return s.stderr
+}
+
 func (s *platformShellSession) Close() error {
+	if s.stderr != nil {
+		s.stderr.Close()
+	}
 	return E.Errors(s.master.Close(), s.closeSession())
 }
 
