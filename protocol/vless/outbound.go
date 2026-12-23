@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"net"
 	"reflect"
+	"regexp"
 	"strings"
 	"sync"
 
