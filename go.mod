@@ -2,7 +2,51 @@ module github.com/sagernet/sing-box
 
 go 1.27.0
 
-require ( //karing
+replace github.com/Diniboy1123/connect-ip-go => github.com/shtorm-7/connect-ip-go v1.0.0-extended-1.1.1
+
+//replace github.com/metacubex/mihomo => github.com/KaringX/clash v0.0.0-20241101044429-f71df89d4091
+
+//go get github.com/KaringX/sing@a5ccca51fe8a39390591cf9480ffebb9f0c3fc61
+replace github.com/sagernet/sing => github.com/KaringX/sing v0.5.0-alpha.11.0.20261223013634-76d33f610f37 //karing_v0.9.7
+
+//replace github.com/sagernet/sing => ../../KaringX/sing
+
+replace github.com/sagernet/sing-quic => github.com/KaringX/sing-quic v0.2.0-beta.12.0.20261211025741-27a186f6de59 //karing_v0.7.2
+
+//replace github.com/sagernet/sing-quic => ../../KaringX/sing-quic
+
+replace github.com/sagernet/quic-go => github.com/KaringX/quic-go v0.49.0-beta.1.0.20261211023749-f046381f4d08 //karing_v0.61.0-sing-box-mod.16
+
+//replace github.com/sagernet/quic-go => ../../KaringX/quic-go
+
+replace github.com/sagernet/sing-tun => github.com/KaringX/sing-tun v0.6.2-0.20261223014223-c5d5a016da17 //karing_v0.9.7
+
+//replace github.com/sagernet/sing-tun => ../../KaringX/sing-tun
+
+replace github.com/sagernet/ws => github.com/KaringX/ws v0.0.0-20250301004503-082f57b5c845 //karing_fork
+
+//replace github.com/sagernet/ws => ../../KaringX/ws
+
+replace github.com/sagernet/tailscale => github.com/KaringX/tailscale v1.80.3-mod.5.0.20261223015429-9becc1be3c52 //karing_v1.102.1-sing-box-1.14-mod.5
+
+//replace github.com/sagernet/tailscale => ../../KaringX/tailscale
+
+replace github.com/sagernet/sing-vmess => github.com/KaringX/sing-vmess v0.2.8-0.20261211030329-1dc9c7d93023 //v0.2.9
+
+//replace github.com/sagernet/sing-vmess => ../../KaringX/sing-vmess
+
+replace github.com/sagernet/wireguard-go => github.com/shtorm-7/wireguard-go v0.0.8-extended-1.6.4
+
+//replace github.com/sagernet/wireguard-go => ../../KaringX/wireguard-go
+
+//github.com/sagernet/cronet-go v0.0.0-20261126083600-ccefd17767e7 cause crash
+replace github.com/sagernet/cronet-go => github.com/sagernet/cronet-go v0.0.0-20260807162344-ec9a39c5ba3b
+
+replace github.com/sagernet/cronet-go/all => github.com/sagernet/cronet-go/all v0.0.0-20260807162344-ec9a39c5ba3b
+
+replace github.com/metacubex/sing-shadowsocks2 => github.com/Restia-Ashbell/sing-shadowsocks2 v0.0.0-20250606153500-31ef7b14aaa6
+
+require (
 	filippo.io/age v1.3.1
 	filippo.io/edwards25519 v1.2.0
 	github.com/Diniboy1123/connect-ip-go v0.0.0-20260409225322-8d7bb0a858a2
@@ -96,50 +140,6 @@ require ( //karing
 	howett.net/plist v1.0.1
 	lukechampine.com/blake3 v1.3.0
 )
-
-replace github.com/Diniboy1123/connect-ip-go => github.com/shtorm-7/connect-ip-go v1.0.0-extended-1.1.1
-
-//replace github.com/metacubex/mihomo => github.com/KaringX/clash v0.0.0-20241101044429-f71df89d4091
-
-//go get github.com/KaringX/sing@a5ccca51fe8a39390591cf9480ffebb9f0c3fc61
-replace github.com/sagernet/sing => github.com/KaringX/sing v0.5.0-alpha.11.0.20261211024156-5e1eb873ffb9 //karing_v0.9.7
-
-//replace github.com/sagernet/sing => ../../KaringX/sing
-
-replace github.com/sagernet/sing-quic => github.com/KaringX/sing-quic v0.2.0-beta.12.0.20261211025741-27a186f6de59 //karing_v0.7.2
-
-//replace github.com/sagernet/sing-quic => ../../KaringX/sing-quic
-
-replace github.com/sagernet/quic-go => github.com/KaringX/quic-go v0.49.0-beta.1.0.20261211023749-f046381f4d08 //karing_v0.61.0-sing-box-mod.16
-
-//replace github.com/sagernet/quic-go => ../../KaringX/quic-go
-
-replace github.com/sagernet/sing-tun => github.com/KaringX/sing-tun v0.6.2-0.20261211030050-f0ec09c087d4 //karing_v0.9.7
-
-//replace github.com/sagernet/sing-tun => ../../KaringX/sing-tun
-
-replace github.com/sagernet/ws => github.com/KaringX/ws v0.0.0-20250301004503-082f57b5c845 //karing_fork
-
-//replace github.com/sagernet/ws => ../../KaringX/ws
-
-replace github.com/sagernet/tailscale => github.com/KaringX/tailscale v1.80.3-mod.5.0.20261102041519-a0a222d06d2b //karing_v1.102.1-sing-box-1.14-mod.5
-
-//replace github.com/sagernet/tailscale => ../../KaringX/tailscale
-
-replace github.com/sagernet/sing-vmess => github.com/KaringX/sing-vmess v0.2.8-0.20261211030329-1dc9c7d93023 //v0.2.9
-
-//replace github.com/sagernet/sing-vmess => ../../KaringX/sing-vmess
-
-replace github.com/sagernet/wireguard-go => github.com/shtorm-7/wireguard-go v0.0.8-extended-1.6.2
-
-//replace github.com/sagernet/wireguard-go => ../../KaringX/wireguard-go
-
-//github.com/sagernet/cronet-go v0.0.0-20261126083600-ccefd17767e7 cause crash
-replace github.com/sagernet/cronet-go => github.com/sagernet/cronet-go v0.0.0-20260807162344-ec9a39c5ba3b
-
-replace github.com/sagernet/cronet-go/all => github.com/sagernet/cronet-go/all v0.0.0-20260807162344-ec9a39c5ba3b
-
-replace github.com/metacubex/sing-shadowsocks2 => github.com/Restia-Ashbell/sing-shadowsocks2 v0.0.0-20250606153500-31ef7b14aaa6
 
 require (
 	filippo.io/hpke v0.4.0 // indirect
