@@ -14,28 +14,41 @@ import (
 	"github.com/sagernet/sing/common/buf"
 	"github.com/sagernet/sing/common/bufio"
 	E "github.com/sagernet/sing/common/exceptions"
-	M "github.com/sagernet/sing/common/metadata"
 	N "github.com/sagernet/sing/common/network"
+
+	"golang.org/x/net/http/httpguts"
 )
 
-type tunnelRequest struct {
+type ClientTunnelRequest struct {
 	protocol            string
 	url                 *url.URL
-	destination         M.Socksaddr
+	http2PlainConnect   bool
 	originAuthorization bool
 }
 
-func (c *Client) OpenTunnel(ctx context.Context, protocol string, path string) (io.ReadWriteCloser, error) {
+func NewClientTunnelRequest(protocol string, path string, http2ConnectMode string) (*ClientTunnelRequest, error) {
+	if !httpguts.ValidHeaderFieldName(protocol) {
+		return nil, E.New("invalid tunnel protocol: ", protocol)
+	}
+	switch http2ConnectMode {
+	case "", "extended", "plain":
+	default:
+		return nil, E.New("unknown HTTP/2 CONNECT mode: ", http2ConnectMode)
+	}
 	requestURL, err := url.ParseRequestURI(path)
 	if err != nil {
 		return nil, E.Cause(err, "parse tunnel path")
 	}
-	conn, stream, err := c.openTunnel(ctx, tunnelRequest{
+	return &ClientTunnelRequest{
 		protocol:            protocol,
 		url:                 &url.URL{Path: requestURL.Path, RawPath: requestURL.RawPath, RawQuery: requestURL.RawQuery},
-		destination:         c.server,
+		http2PlainConnect:   http2ConnectMode == "plain",
 		originAuthorization: true,
-	})
+	}, nil
+}
+
+func (c *Client) OpenTunnel(ctx context.Context, request *ClientTunnelRequest) (io.ReadWriteCloser, error) {
+	conn, stream, err := c.openTunnel(ctx, request)
 	if err != nil {
 		return nil, err
 	}
@@ -45,7 +58,7 @@ func (c *Client) OpenTunnel(ctx context.Context, protocol string, path string) (
 	return conn, nil
 }
 
-func (c *Client) openTunnel(ctx context.Context, request tunnelRequest) (net.Conn, DatagramStream, error) {
+func (c *Client) openTunnel(ctx context.Context, request *ClientTunnelRequest) (net.Conn, DatagramStream, error) {
 	if c.http3Available() && !c.http3ExtendedConnectUnsupported.Load() {
 		stream, err := c.http3.OpenTunnel(ctx, request)
 		if err == nil {
@@ -63,29 +76,19 @@ func (c *Client) openTunnel(ctx context.Context, request tunnelRequest) (net.Con
 			return nil, nil, err
 		}
 	}
-	if !extendedConnectAvailable && c.http2 != nil && c.disableVersionFallback {
-		return nil, nil, errExtendedConnectUnavailable
-	}
-	if extendedConnectAvailable && c.http2 != nil && !c.http2Unsupported.Load() && !c.http2ExtendedConnectUnsupported.Load() {
-		session, conn, err := c.http2.Acquire(ctx)
-		if err != nil {
+	http2Available := c.http2 != nil && !c.http2Unsupported.Load()
+	if http2Available && (request.http2PlainConnect || !c.http2ExtendedConnectUnsupported.Load()) {
+		stream, fallback, err := c.openTunnelHTTP2(ctx, request)
+		if fallback != nil {
+			return c.openTunnelHTTP1AndClose(ctx, fallback, request)
+		}
+		if err == nil {
+			return stream, nil, nil
+		}
+		if !errors.Is(err, http2client.ErrExtendedConnectUnsupported) || c.disableVersionFallback {
 			return nil, nil, err
 		}
-		if session != nil {
-			streamConn, connectErr := c.openTunnelHTTP2(ctx, session, request)
-			if connectErr == nil {
-				return streamConn, nil, nil
-			}
-			if !errors.Is(connectErr, errExtendedConnectUnsupported) || c.disableVersionFallback {
-				return nil, nil, connectErr
-			}
-			c.http2ExtendedConnectUnsupported.Store(true)
-		} else if c.disableVersionFallback {
-			conn.Close()
-			return nil, nil, ErrHTTP2Unsupported
-		} else {
-			return c.openTunnelHTTP1AndClose(ctx, conn, request)
-		}
+		c.http2ExtendedConnectUnsupported.Store(true)
 	}
 	conn, err := c.http1Dialer.DialContext(ctx, N.NetworkTCP, c.server)
 	if err != nil {
@@ -94,7 +97,7 @@ func (c *Client) openTunnel(ctx context.Context, request tunnelRequest) (net.Con
 	return c.openTunnelHTTP1AndClose(ctx, conn, request)
 }
 
-func (c *Client) openTunnelHTTP1AndClose(ctx context.Context, conn net.Conn, request tunnelRequest) (net.Conn, DatagramStream, error) {
+func (c *Client) openTunnelHTTP1AndClose(ctx context.Context, conn net.Conn, request *ClientTunnelRequest) (net.Conn, DatagramStream, error) {
 	tunnelConn, err := c.openTunnelHTTP1(ctx, conn, request)
 	if err != nil {
 		conn.Close()
@@ -106,7 +109,7 @@ func (c *Client) openTunnelHTTP1AndClose(ctx context.Context, conn net.Conn, req
 	return tunnelConn, nil, nil
 }
 
-func (c *Client) openTunnelHTTP1(ctx context.Context, conn net.Conn, request tunnelRequest) (net.Conn, error) {
+func (c *Client) openTunnelHTTP1(ctx context.Context, conn net.Conn, request *ClientTunnelRequest) (net.Conn, error) {
 	stop := context.AfterFunc(ctx, func() {
 		conn.Close()
 	})
@@ -150,23 +153,26 @@ func (c *Client) openTunnelHTTP1(ctx context.Context, conn net.Conn, request tun
 	return conn, nil
 }
 
-func (c *Client) openTunnelHTTP2(ctx context.Context, session *http2client.Session, request tunnelRequest) (net.Conn, error) {
-	requestURL := *request.url
-	requestURL.Scheme = "https"
-	requestURL.Host = c.authority()
-	httpRequest := &http.Request{
-		Method: http.MethodConnect,
-		URL:    &requestURL,
-		Host:   c.authority(),
-		Header: buildRequestHeader(c.headers, c.authorization, request.originAuthorization),
+func (c *Client) openTunnelHTTP2(ctx context.Context, request *ClientTunnelRequest) (*http2client.StreamConn, net.Conn, error) {
+	header := buildRequestHeader(c.headers, c.authorization, request.originAuthorization)
+	httpRequest := http2client.Request{
+		Method:    http.MethodConnect,
+		Authority: c.authority(),
 	}
-	httpRequest.Header.Set(":protocol", request.protocol)
-	httpRequest.Header.Set("Capsule-Protocol", "?1")
-	streamConn, err := roundTripHTTP2(ctx, session, httpRequest)
+	if request.http2PlainConnect {
+		httpRequest.Authority = parseAuthority(httpRequest.Authority, 443).String()
+	} else {
+		httpRequest.Scheme = "https"
+		httpRequest.Path = request.url.RequestURI()
+		httpRequest.Protocol = request.protocol
+		header.Set("Capsule-Protocol", "?1")
+	}
+	var err error
+	httpRequest.Header, err = http2client.NewHeader(header)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return streamConn, nil
+	return c.openHTTP2(ctx, httpRequest)
 }
 
 func (c *Client) authority() string {

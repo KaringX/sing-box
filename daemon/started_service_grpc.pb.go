@@ -57,6 +57,9 @@ const (
 	StartedService_SubscribeOpenVPNStatus_FullMethodName         = "/daemon.StartedService/SubscribeOpenVPNStatus"
 	StartedService_SubmitOpenVPNChallengeResponse_FullMethodName = "/daemon.StartedService/SubmitOpenVPNChallengeResponse"
 	StartedService_CancelOpenVPNChallenge_FullMethodName         = "/daemon.StartedService/CancelOpenVPNChallenge"
+	StartedService_SubscribeVPNStatus_FullMethodName             = "/daemon.StartedService/SubscribeVPNStatus"
+	StartedService_SubmitVPNAuthResponse_FullMethodName          = "/daemon.StartedService/SubmitVPNAuthResponse"
+	StartedService_CancelVPNAuthChallenge_FullMethodName         = "/daemon.StartedService/CancelVPNAuthChallenge"
 	StartedService_SubscribeNotifications_FullMethodName         = "/daemon.StartedService/SubscribeNotifications"
 )
 
@@ -101,11 +104,14 @@ type StartedServiceClient interface {
 	ProvideUSBDevices(ctx context.Context, opts ...grpc.CallOption) (grpc.BidiStreamingClient[USBProviderMessage, USBServerMessage], error)
 	SubscribeUSBIPServerStatus(ctx context.Context, in *emptypb.Empty, opts ...grpc.CallOption) (grpc.ServerStreamingClient[USBIPServerStatusUpdate], error)
 	SubscribeOpenConnectStatus(ctx context.Context, in *emptypb.Empty, opts ...grpc.CallOption) (grpc.ServerStreamingClient[OpenConnectStatusUpdate], error)
-	SubmitOpenConnectAuthResponse(ctx context.Context, in *OpenConnectAuthResponseSubmission, opts ...grpc.CallOption) (*emptypb.Empty, error)
-	CancelOpenConnectAuthChallenge(ctx context.Context, in *OpenConnectAuthChallengeCancel, opts ...grpc.CallOption) (*emptypb.Empty, error)
+	SubmitOpenConnectAuthResponse(ctx context.Context, in *VPNAuthResponseSubmission, opts ...grpc.CallOption) (*emptypb.Empty, error)
+	CancelOpenConnectAuthChallenge(ctx context.Context, in *VPNAuthChallengeCancel, opts ...grpc.CallOption) (*emptypb.Empty, error)
 	SubscribeOpenVPNStatus(ctx context.Context, in *emptypb.Empty, opts ...grpc.CallOption) (grpc.ServerStreamingClient[OpenVPNStatusUpdate], error)
 	SubmitOpenVPNChallengeResponse(ctx context.Context, in *OpenVPNChallengeSubmission, opts ...grpc.CallOption) (*emptypb.Empty, error)
-	CancelOpenVPNChallenge(ctx context.Context, in *OpenVPNChallengeCancel, opts ...grpc.CallOption) (*emptypb.Empty, error)
+	CancelOpenVPNChallenge(ctx context.Context, in *VPNAuthChallengeCancel, opts ...grpc.CallOption) (*emptypb.Empty, error)
+	SubscribeVPNStatus(ctx context.Context, in *emptypb.Empty, opts ...grpc.CallOption) (grpc.ServerStreamingClient[VPNStatusUpdate], error)
+	SubmitVPNAuthResponse(ctx context.Context, in *VPNAuthResponseSubmission, opts ...grpc.CallOption) (*emptypb.Empty, error)
+	CancelVPNAuthChallenge(ctx context.Context, in *VPNAuthChallengeCancel, opts ...grpc.CallOption) (*emptypb.Empty, error)
 	SubscribeNotifications(ctx context.Context, in *emptypb.Empty, opts ...grpc.CallOption) (grpc.ServerStreamingClient[NotificationEvent], error)
 }
 
@@ -631,7 +637,7 @@ func (c *startedServiceClient) SubscribeOpenConnectStatus(ctx context.Context, i
 // This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
 type StartedService_SubscribeOpenConnectStatusClient = grpc.ServerStreamingClient[OpenConnectStatusUpdate]
 
-func (c *startedServiceClient) SubmitOpenConnectAuthResponse(ctx context.Context, in *OpenConnectAuthResponseSubmission, opts ...grpc.CallOption) (*emptypb.Empty, error) {
+func (c *startedServiceClient) SubmitOpenConnectAuthResponse(ctx context.Context, in *VPNAuthResponseSubmission, opts ...grpc.CallOption) (*emptypb.Empty, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(emptypb.Empty)
 	err := c.cc.Invoke(ctx, StartedService_SubmitOpenConnectAuthResponse_FullMethodName, in, out, cOpts...)
@@ -641,7 +647,7 @@ func (c *startedServiceClient) SubmitOpenConnectAuthResponse(ctx context.Context
 	return out, nil
 }
 
-func (c *startedServiceClient) CancelOpenConnectAuthChallenge(ctx context.Context, in *OpenConnectAuthChallengeCancel, opts ...grpc.CallOption) (*emptypb.Empty, error) {
+func (c *startedServiceClient) CancelOpenConnectAuthChallenge(ctx context.Context, in *VPNAuthChallengeCancel, opts ...grpc.CallOption) (*emptypb.Empty, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(emptypb.Empty)
 	err := c.cc.Invoke(ctx, StartedService_CancelOpenConnectAuthChallenge_FullMethodName, in, out, cOpts...)
@@ -680,7 +686,7 @@ func (c *startedServiceClient) SubmitOpenVPNChallengeResponse(ctx context.Contex
 	return out, nil
 }
 
-func (c *startedServiceClient) CancelOpenVPNChallenge(ctx context.Context, in *OpenVPNChallengeCancel, opts ...grpc.CallOption) (*emptypb.Empty, error) {
+func (c *startedServiceClient) CancelOpenVPNChallenge(ctx context.Context, in *VPNAuthChallengeCancel, opts ...grpc.CallOption) (*emptypb.Empty, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(emptypb.Empty)
 	err := c.cc.Invoke(ctx, StartedService_CancelOpenVPNChallenge_FullMethodName, in, out, cOpts...)
@@ -690,9 +696,48 @@ func (c *startedServiceClient) CancelOpenVPNChallenge(ctx context.Context, in *O
 	return out, nil
 }
 
+func (c *startedServiceClient) SubscribeVPNStatus(ctx context.Context, in *emptypb.Empty, opts ...grpc.CallOption) (grpc.ServerStreamingClient[VPNStatusUpdate], error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	stream, err := c.cc.NewStream(ctx, &StartedService_ServiceDesc.Streams[19], StartedService_SubscribeVPNStatus_FullMethodName, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	x := &grpc.GenericClientStream[emptypb.Empty, VPNStatusUpdate]{ClientStream: stream}
+	if err := x.ClientStream.SendMsg(in); err != nil {
+		return nil, err
+	}
+	if err := x.ClientStream.CloseSend(); err != nil {
+		return nil, err
+	}
+	return x, nil
+}
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type StartedService_SubscribeVPNStatusClient = grpc.ServerStreamingClient[VPNStatusUpdate]
+
+func (c *startedServiceClient) SubmitVPNAuthResponse(ctx context.Context, in *VPNAuthResponseSubmission, opts ...grpc.CallOption) (*emptypb.Empty, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(emptypb.Empty)
+	err := c.cc.Invoke(ctx, StartedService_SubmitVPNAuthResponse_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *startedServiceClient) CancelVPNAuthChallenge(ctx context.Context, in *VPNAuthChallengeCancel, opts ...grpc.CallOption) (*emptypb.Empty, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(emptypb.Empty)
+	err := c.cc.Invoke(ctx, StartedService_CancelVPNAuthChallenge_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *startedServiceClient) SubscribeNotifications(ctx context.Context, in *emptypb.Empty, opts ...grpc.CallOption) (grpc.ServerStreamingClient[NotificationEvent], error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	stream, err := c.cc.NewStream(ctx, &StartedService_ServiceDesc.Streams[19], StartedService_SubscribeNotifications_FullMethodName, cOpts...)
+	stream, err := c.cc.NewStream(ctx, &StartedService_ServiceDesc.Streams[20], StartedService_SubscribeNotifications_FullMethodName, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -750,11 +795,14 @@ type StartedServiceServer interface {
 	ProvideUSBDevices(grpc.BidiStreamingServer[USBProviderMessage, USBServerMessage]) error
 	SubscribeUSBIPServerStatus(*emptypb.Empty, grpc.ServerStreamingServer[USBIPServerStatusUpdate]) error
 	SubscribeOpenConnectStatus(*emptypb.Empty, grpc.ServerStreamingServer[OpenConnectStatusUpdate]) error
-	SubmitOpenConnectAuthResponse(context.Context, *OpenConnectAuthResponseSubmission) (*emptypb.Empty, error)
-	CancelOpenConnectAuthChallenge(context.Context, *OpenConnectAuthChallengeCancel) (*emptypb.Empty, error)
+	SubmitOpenConnectAuthResponse(context.Context, *VPNAuthResponseSubmission) (*emptypb.Empty, error)
+	CancelOpenConnectAuthChallenge(context.Context, *VPNAuthChallengeCancel) (*emptypb.Empty, error)
 	SubscribeOpenVPNStatus(*emptypb.Empty, grpc.ServerStreamingServer[OpenVPNStatusUpdate]) error
 	SubmitOpenVPNChallengeResponse(context.Context, *OpenVPNChallengeSubmission) (*emptypb.Empty, error)
-	CancelOpenVPNChallenge(context.Context, *OpenVPNChallengeCancel) (*emptypb.Empty, error)
+	CancelOpenVPNChallenge(context.Context, *VPNAuthChallengeCancel) (*emptypb.Empty, error)
+	SubscribeVPNStatus(*emptypb.Empty, grpc.ServerStreamingServer[VPNStatusUpdate]) error
+	SubmitVPNAuthResponse(context.Context, *VPNAuthResponseSubmission) (*emptypb.Empty, error)
+	CancelVPNAuthChallenge(context.Context, *VPNAuthChallengeCancel) (*emptypb.Empty, error)
 	SubscribeNotifications(*emptypb.Empty, grpc.ServerStreamingServer[NotificationEvent]) error
 	mustEmbedUnimplementedStartedServiceServer()
 }
@@ -914,11 +962,11 @@ func (UnimplementedStartedServiceServer) SubscribeOpenConnectStatus(*emptypb.Emp
 	return status.Error(codes.Unimplemented, "method SubscribeOpenConnectStatus not implemented")
 }
 
-func (UnimplementedStartedServiceServer) SubmitOpenConnectAuthResponse(context.Context, *OpenConnectAuthResponseSubmission) (*emptypb.Empty, error) {
+func (UnimplementedStartedServiceServer) SubmitOpenConnectAuthResponse(context.Context, *VPNAuthResponseSubmission) (*emptypb.Empty, error) {
 	return nil, status.Error(codes.Unimplemented, "method SubmitOpenConnectAuthResponse not implemented")
 }
 
-func (UnimplementedStartedServiceServer) CancelOpenConnectAuthChallenge(context.Context, *OpenConnectAuthChallengeCancel) (*emptypb.Empty, error) {
+func (UnimplementedStartedServiceServer) CancelOpenConnectAuthChallenge(context.Context, *VPNAuthChallengeCancel) (*emptypb.Empty, error) {
 	return nil, status.Error(codes.Unimplemented, "method CancelOpenConnectAuthChallenge not implemented")
 }
 
@@ -930,8 +978,20 @@ func (UnimplementedStartedServiceServer) SubmitOpenVPNChallengeResponse(context.
 	return nil, status.Error(codes.Unimplemented, "method SubmitOpenVPNChallengeResponse not implemented")
 }
 
-func (UnimplementedStartedServiceServer) CancelOpenVPNChallenge(context.Context, *OpenVPNChallengeCancel) (*emptypb.Empty, error) {
+func (UnimplementedStartedServiceServer) CancelOpenVPNChallenge(context.Context, *VPNAuthChallengeCancel) (*emptypb.Empty, error) {
 	return nil, status.Error(codes.Unimplemented, "method CancelOpenVPNChallenge not implemented")
+}
+
+func (UnimplementedStartedServiceServer) SubscribeVPNStatus(*emptypb.Empty, grpc.ServerStreamingServer[VPNStatusUpdate]) error {
+	return status.Error(codes.Unimplemented, "method SubscribeVPNStatus not implemented")
+}
+
+func (UnimplementedStartedServiceServer) SubmitVPNAuthResponse(context.Context, *VPNAuthResponseSubmission) (*emptypb.Empty, error) {
+	return nil, status.Error(codes.Unimplemented, "method SubmitVPNAuthResponse not implemented")
+}
+
+func (UnimplementedStartedServiceServer) CancelVPNAuthChallenge(context.Context, *VPNAuthChallengeCancel) (*emptypb.Empty, error) {
+	return nil, status.Error(codes.Unimplemented, "method CancelVPNAuthChallenge not implemented")
 }
 
 func (UnimplementedStartedServiceServer) SubscribeNotifications(*emptypb.Empty, grpc.ServerStreamingServer[NotificationEvent]) error {
@@ -1487,7 +1547,7 @@ func _StartedService_SubscribeOpenConnectStatus_Handler(srv interface{}, stream 
 type StartedService_SubscribeOpenConnectStatusServer = grpc.ServerStreamingServer[OpenConnectStatusUpdate]
 
 func _StartedService_SubmitOpenConnectAuthResponse_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(OpenConnectAuthResponseSubmission)
+	in := new(VPNAuthResponseSubmission)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
@@ -1499,13 +1559,13 @@ func _StartedService_SubmitOpenConnectAuthResponse_Handler(srv interface{}, ctx 
 		FullMethod: StartedService_SubmitOpenConnectAuthResponse_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(StartedServiceServer).SubmitOpenConnectAuthResponse(ctx, req.(*OpenConnectAuthResponseSubmission))
+		return srv.(StartedServiceServer).SubmitOpenConnectAuthResponse(ctx, req.(*VPNAuthResponseSubmission))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
 func _StartedService_CancelOpenConnectAuthChallenge_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(OpenConnectAuthChallengeCancel)
+	in := new(VPNAuthChallengeCancel)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
@@ -1517,7 +1577,7 @@ func _StartedService_CancelOpenConnectAuthChallenge_Handler(srv interface{}, ctx
 		FullMethod: StartedService_CancelOpenConnectAuthChallenge_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(StartedServiceServer).CancelOpenConnectAuthChallenge(ctx, req.(*OpenConnectAuthChallengeCancel))
+		return srv.(StartedServiceServer).CancelOpenConnectAuthChallenge(ctx, req.(*VPNAuthChallengeCancel))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -1552,7 +1612,7 @@ func _StartedService_SubmitOpenVPNChallengeResponse_Handler(srv interface{}, ctx
 }
 
 func _StartedService_CancelOpenVPNChallenge_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(OpenVPNChallengeCancel)
+	in := new(VPNAuthChallengeCancel)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
@@ -1564,7 +1624,54 @@ func _StartedService_CancelOpenVPNChallenge_Handler(srv interface{}, ctx context
 		FullMethod: StartedService_CancelOpenVPNChallenge_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(StartedServiceServer).CancelOpenVPNChallenge(ctx, req.(*OpenVPNChallengeCancel))
+		return srv.(StartedServiceServer).CancelOpenVPNChallenge(ctx, req.(*VPNAuthChallengeCancel))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _StartedService_SubscribeVPNStatus_Handler(srv interface{}, stream grpc.ServerStream) error {
+	m := new(emptypb.Empty)
+	if err := stream.RecvMsg(m); err != nil {
+		return err
+	}
+	return srv.(StartedServiceServer).SubscribeVPNStatus(m, &grpc.GenericServerStream[emptypb.Empty, VPNStatusUpdate]{ServerStream: stream})
+}
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type StartedService_SubscribeVPNStatusServer = grpc.ServerStreamingServer[VPNStatusUpdate]
+
+func _StartedService_SubmitVPNAuthResponse_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(VPNAuthResponseSubmission)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(StartedServiceServer).SubmitVPNAuthResponse(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: StartedService_SubmitVPNAuthResponse_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(StartedServiceServer).SubmitVPNAuthResponse(ctx, req.(*VPNAuthResponseSubmission))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _StartedService_CancelVPNAuthChallenge_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(VPNAuthChallengeCancel)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(StartedServiceServer).CancelVPNAuthChallenge(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: StartedService_CancelVPNAuthChallenge_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(StartedServiceServer).CancelVPNAuthChallenge(ctx, req.(*VPNAuthChallengeCancel))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -1679,6 +1786,14 @@ var StartedService_ServiceDesc = grpc.ServiceDesc{
 			MethodName: "CancelOpenVPNChallenge",
 			Handler:    _StartedService_CancelOpenVPNChallenge_Handler,
 		},
+		{
+			MethodName: "SubmitVPNAuthResponse",
+			Handler:    _StartedService_SubmitVPNAuthResponse_Handler,
+		},
+		{
+			MethodName: "CancelVPNAuthChallenge",
+			Handler:    _StartedService_CancelVPNAuthChallenge_Handler,
+		},
 	},
 	Streams: []grpc.StreamDesc{
 		{
@@ -1777,6 +1892,11 @@ var StartedService_ServiceDesc = grpc.ServiceDesc{
 		{
 			StreamName:    "SubscribeOpenVPNStatus",
 			Handler:       _StartedService_SubscribeOpenVPNStatus_Handler,
+			ServerStreams: true,
+		},
+		{
+			StreamName:    "SubscribeVPNStatus",
+			Handler:       _StartedService_SubscribeVPNStatus_Handler,
 			ServerStreams: true,
 		},
 		{

@@ -8,7 +8,6 @@ import (
 
 	"github.com/sagernet/sing-box/common/interrupt"
 	"github.com/sagernet/sing-tun"
-	"github.com/sagernet/sing/common"
 	"github.com/sagernet/sing/common/buf"
 	E "github.com/sagernet/sing/common/exceptions"
 	M "github.com/sagernet/sing/common/metadata"
@@ -45,7 +44,9 @@ func newStackDevice(options Options) (*stackDevice, error) {
 				options.Logger.Debug(E.Cause(err, "write packet batch"))
 			}
 		},
-		Route: options.Route,
+		Route:              options.Route,
+		RouteByDestination: options.RouteByDestination,
+		IsLocalAddress:     device.IsLocalAddress,
 	})
 	var err error
 	device.stack, err = newStack(options, device.memoryTun)
@@ -58,6 +59,12 @@ func newStackDevice(options Options) (*stackDevice, error) {
 
 func (d *stackDevice) Start() error {
 	return d.stack.Start()
+}
+
+func (d *stackDevice) IsLocalAddress(address netip.Addr) bool {
+	d.stateAccess.RLock()
+	defer d.stateAccess.RUnlock()
+	return isLocalAddress(d.options.Configuration.Address, address)
 }
 
 func (d *stackDevice) UpdateConfiguration(configuration Configuration) error {
@@ -88,12 +95,11 @@ func (d *stackDevice) WaitWriteInboundBuffers(packetBuffers []*buf.Buffer) error
 }
 
 func (d *stackDevice) writeBuffers(packetBuffers []*buf.Buffer) error {
-	_, err := d.memoryTun.WritePackets(common.Map(packetBuffers, (*buf.Buffer).Bytes))
-	return err
+	return d.memoryTun.WriteBuffers(packetBuffers)
 }
 
 func (d *stackDevice) waitWriteBuffers(packetBuffers []*buf.Buffer) error {
-	return d.memoryTun.WaitWritePackets(common.Map(packetBuffers, (*buf.Buffer).Bytes))
+	return d.memoryTun.WaitWriteBuffers(packetBuffers)
 }
 
 func (d *stackDevice) DialContext(ctx context.Context, network string, destination M.Socksaddr) (net.Conn, error) {

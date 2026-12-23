@@ -8,73 +8,62 @@ import (
 	"time"
 
 	"github.com/sagernet/sing-box/adapter"
+	"github.com/sagernet/sing-box/common/badhttp"
 	"github.com/sagernet/sing-box/common/tls"
 	"github.com/sagernet/sing-box/option"
 	"github.com/sagernet/sing-box/transport/http2client"
+	"github.com/sagernet/sing/common"
 	M "github.com/sagernet/sing/common/metadata"
 	N "github.com/sagernet/sing/common/network"
-
-	"golang.org/x/net/http2"
 )
 
 var _ adapter.V2RayMultiplexClientTransport = (*Client)(nil)
 
-var defaultClientHeader = http.Header{
+var defaultClientHeader = common.Must1(http2client.NewHeader(http.Header{
 	"Content-Type": []string{"application/grpc"},
 	"User-Agent":   []string{"grpc-go/1.48.0"},
 	"TE":           []string{"trailers"},
-}
+}))
 
 type Client struct {
 	*http2client.Client
-	url  *url.URL
-	host string
+	request http2client.Request
 }
 
 func NewClient(ctx context.Context, dialer N.Dialer, serverAddr M.Socksaddr, options option.V2RayGRPCOptions, tlsConfig tls.Config) adapter.V2RayClientTransport {
 	var host string
 	if tlsConfig != nil && tlsConfig.ServerName() != "" {
-		host = M.ParseSocksaddrHostPort(tlsConfig.ServerName(), serverAddr.Port).String()
+		host = badhttp.FormatHost(tlsConfig.ServerName())
 	} else {
 		host = serverAddr.String()
 	}
 	if tlsConfig != nil {
 		if len(tlsConfig.NextProtos()) == 0 {
-			tlsConfig.SetNextProtos([]string{http2.NextProtoTLS})
+			tlsConfig.SetNextProtos([]string{"h2"})
 		}
 		dialer = tls.NewDialer(dialer, tlsConfig)
 	}
 	return &Client{
-		Client: http2client.NewClient(&http2.Transport{
-			ReadIdleTimeout:    time.Duration(options.IdleTimeout),
-			PingTimeout:        time.Duration(options.PingTimeout),
-			DisableCompression: true,
-		}, func(ctx context.Context) (net.Conn, bool, error) {
-			conn, err := dialer.DialContext(ctx, N.NetworkTCP, serverAddr)
-			return conn, true, err
-		}),
-		url: &url.URL{
-			Scheme:  "https",
-			Host:    serverAddr.String(),
-			Path:    "/" + options.ServiceName + "/Tun",
-			RawPath: "/" + url.PathEscape(options.ServiceName) + "/Tun",
+		Client: http2client.NewClient(http2client.Config{
+			SendPingTimeout: time.Duration(options.IdleTimeout),
+			PingTimeout:     time.Duration(options.PingTimeout),
+		}, http2client.NewDialFunc(dialer, serverAddr)),
+		request: http2client.Request{
+			Method:    http.MethodPost,
+			Authority: host,
+			Scheme:    "https",
+			Path:      "/" + url.PathEscape(options.ServiceName) + "/Tun",
+			Header:    defaultClientHeader,
 		},
-		host: host,
 	}
 }
 
 func (c *Client) DialContext(ctx context.Context) (net.Conn, error) {
-	session, _, err := c.Acquire(ctx)
+	stream, _, err := c.Open(ctx, c.request)
 	if err != nil {
 		return nil, err
 	}
-	stream := session.Open(ctx, &http.Request{
-		Method: http.MethodPost,
-		URL:    c.url,
-		Header: defaultClientHeader,
-		Host:   c.host,
-	}, 0)
-	return newGunConn(stream, stream, nil), nil
+	return newGunConn(stream), nil
 }
 
 func (c *Client) MultiplexEnabled() bool {

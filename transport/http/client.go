@@ -15,7 +15,6 @@ import (
 	"time"
 
 	"github.com/sagernet/sing-box/common/badhttp"
-	"github.com/sagernet/sing-box/common/httpclient"
 	"github.com/sagernet/sing-box/common/tls"
 	C "github.com/sagernet/sing-box/constant"
 	"github.com/sagernet/sing-box/option"
@@ -28,8 +27,6 @@ import (
 	M "github.com/sagernet/sing/common/metadata"
 	N "github.com/sagernet/sing/common/network"
 	aTLS "github.com/sagernet/sing/common/tls"
-
-	"golang.org/x/net/http2"
 )
 
 type tlsDialer interface {
@@ -37,25 +34,26 @@ type tlsDialer interface {
 }
 
 type ClientOptions struct {
-	Dialer                 N.Dialer
-	HTTP1Dialer            N.Dialer
-	RawDialer              N.Dialer
-	TLSConfig              aTLS.Config
-	Server                 M.Socksaddr
-	Authority              string
-	Username               string
-	Password               string
-	Path                   string
-	Headers                http.Header
-	Version                int
-	DisableVersionFallback bool
-	HTTP2Options           option.HTTP2Options
-	HTTP3Options           option.QUICOptions
+	Dialer                     N.Dialer
+	HTTP1Dialer                N.Dialer
+	RawDialer                  N.Dialer
+	TLSConfig                  aTLS.Config
+	Server                     M.Socksaddr
+	Authority                  string
+	Username                   string
+	Password                   string
+	Path                       string
+	Headers                    http.Header
+	Version                    int
+	DisableVersionFallback     bool
+	ConnectionRotationInterval time.Duration
+	HTTP2Options               option.HTTP2Options
+	HTTP3Options               option.QUICOptions
 }
 
 type http3Client interface {
 	DialContext(ctx context.Context, destination M.Socksaddr) (net.Conn, error)
-	OpenTunnel(ctx context.Context, request tunnelRequest) (DatagramStream, error)
+	OpenTunnel(ctx context.Context, request *ClientTunnelRequest) (DatagramStream, error)
 	CloseIdleConnections()
 	ResetConnection()
 	Close() error
@@ -80,6 +78,7 @@ type Client struct {
 	version                         int
 	disableVersionFallback          bool
 	http2                           *http2client.Client
+	http2ConnectHeader              http2client.Header
 	http2Unsupported                atomic.Bool
 	http2ExtendedConnectUnsupported atomic.Bool
 	http3                           http3Client
@@ -98,7 +97,7 @@ func NewClientWithTLS(ctx context.Context, logger logger.ContextLogger, outbound
 		if options.Version == 1 {
 			tlsOptions.ALPN = []string{"http/1.1"}
 		} else {
-			tlsOptions.ALPN = []string{http2.NextProtoTLS, "http/1.1"}
+			tlsOptions.ALPN = []string{"h2", "http/1.1"}
 		}
 	}
 	baseTLSConfig, err := tls.NewClientWithOptions(tls.ClientOptions{
@@ -129,6 +128,17 @@ func NewClientWithTLS(ctx context.Context, logger logger.ContextLogger, outbound
 	}
 	options.RawDialer = outboundDialer
 	options.Server = serverOptions.Build()
+	if options.Authority == "" {
+		var defaultPort uint16 = 80
+		if baseTLSConfig != nil {
+			defaultPort = 443
+		}
+		host := options.Server.AddrString()
+		if baseTLSConfig != nil && baseTLSConfig.ServerName() != "" {
+			host = baseTLSConfig.ServerName()
+		}
+		options.Authority = badhttp.FormatHostPort(host, options.Server.Port, defaultPort)
+	}
 	return NewClient(options)
 }
 
@@ -160,23 +170,18 @@ func NewClient(options ClientOptions) (*Client, error) {
 	if client.http1Dialer == nil {
 		client.http1Dialer = client.dialer
 	}
+	if options.Username != "" {
+		client.authorization = "Basic " + base64.StdEncoding.EncodeToString([]byte(options.Username+":"+options.Password))
+	}
 	if dialer, isTLSDialer := options.Dialer.(tlsDialer); isTLSDialer && client.version >= 2 {
-		http2Transport, err := httpclient.ConfigureHTTP2Transport(options.HTTP2Options)
-		if err != nil {
+		if err := client.initHTTP2(dialer, options); err != nil {
 			return nil, err
 		}
-		http2Transport.DisableCompression = true
-		client.http2 = http2client.NewClient(http2Transport, func(ctx context.Context) (net.Conn, bool, error) {
-			return client.dialHTTP2(ctx, dialer)
-		})
 	} else if client.version == 2 && options.DisableVersionFallback {
 		return nil, E.New("HTTP/2 requires TLS")
 	}
 	if client.version == 3 && NewHTTP3Client == nil {
 		return nil, C.ErrQUICNotIncluded
-	}
-	if options.Username != "" {
-		client.authorization = "Basic " + base64.StdEncoding.EncodeToString([]byte(options.Username+":"+options.Password))
 	}
 	if client.version == 3 {
 		http3, err := NewHTTP3Client(options, client.authorization, &client.closeIdle)
@@ -246,18 +251,7 @@ func (c *Client) DialContext(ctx context.Context, network string, destination M.
 		c.markHTTP3Broken()
 	}
 	if c.http2 != nil && !c.http2Unsupported.Load() {
-		session, conn, err := c.http2.Acquire(ctx)
-		if err != nil {
-			return nil, err
-		}
-		if session != nil {
-			return c.connectHTTP2(ctx, session, destination)
-		}
-		if c.disableVersionFallback {
-			conn.Close()
-			return nil, ErrHTTP2Unsupported
-		}
-		return c.connectAndClose(ctx, conn, destination)
+		return c.connectHTTP2(ctx, destination)
 	}
 	conn, err := c.http1Dialer.DialContext(ctx, N.NetworkTCP, c.server)
 	if err != nil {
@@ -385,19 +379,24 @@ const (
 var (
 	ErrHTTP2Unsupported                = E.New("server does not support HTTP/2")
 	ErrHTTP3Unavailable                = E.New("HTTP/3 unavailable")
-	errExtendedConnectUnsupported      = E.New("server does not support HTTP/2 extended CONNECT")
-	errExtendedConnectUnavailable      = E.New("HTTP/2 extended CONNECT is unavailable in this build: Go 1.27+ requires the badlinkname build tag")
 	errHTTP3ExtendedConnectUnsupported = E.New("server does not support HTTP/3 extended CONNECT")
 )
 
 func statusError(response *http.Response) error {
-	switch response.StatusCode {
+	if err := proxyStatusError(response.StatusCode); err != nil {
+		return err
+	}
+	return E.New("unexpected status: ", response.Status)
+}
+
+func proxyStatusError(statusCode int) error {
+	switch statusCode {
 	case http.StatusProxyAuthRequired:
 		return E.New("authentication required")
 	case http.StatusMethodNotAllowed:
 		return E.New("method not allowed")
 	default:
-		return E.New("unexpected status: ", response.Status)
+		return nil
 	}
 }
 
@@ -410,10 +409,9 @@ func (c *Client) ListenPacket(ctx context.Context, destination M.Socksaddr) (net
 }
 
 func (c *Client) listenPacket(ctx context.Context, destination M.Socksaddr) (N.PacketConn, error) {
-	conn, stream, err := c.openTunnel(ctx, tunnelRequest{
-		protocol:    connectUDPProtocol,
-		url:         connectUDPURL(destination),
-		destination: destination,
+	conn, stream, err := c.openTunnel(ctx, &ClientTunnelRequest{
+		protocol: connectUDPProtocol,
+		url:      connectUDPURL(destination),
 	})
 	if err != nil {
 		return nil, err

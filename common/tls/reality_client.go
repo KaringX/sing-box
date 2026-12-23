@@ -37,7 +37,6 @@ import (
 
 	utls "github.com/metacubex/utls"
 	"golang.org/x/crypto/hkdf"
-	"golang.org/x/net/http2"
 )
 
 var _ ConfigCompat = (*RealityClientConfig)(nil)
@@ -130,6 +129,10 @@ func (e *RealityClientConfig) Client(conn net.Conn) (Conn, error) {
 }
 
 func (e *RealityClientConfig) ClientHandshake(ctx context.Context, conn net.Conn) (aTLS.Conn, error) {
+	conn, err := e.uClient.clientHello.wrapConn(ctx, conn)
+	if err != nil {
+		return nil, err
+	}
 	uConfig := e.uClient.config.Clone()
 	var nowTime time.Time
 	if uConfig.Time != nil {
@@ -147,7 +150,7 @@ func (e *RealityClientConfig) ClientHandshake(ctx context.Context, conn net.Conn
 	uConfig.VerifyPeerCertificate = verifier.VerifyPeerCertificate
 	uConn := utls.UClient(conn, uConfig, e.uClient.id)
 	verifier.UConn = uConn
-	err := uConn.BuildHandshakeState()
+	err = uConn.BuildHandshakeState()
 	if err != nil {
 		return nil, err
 	}
@@ -206,15 +209,16 @@ func (e *RealityClientConfig) ClientHandshake(ctx context.Context, conn net.Conn
 		fmt.Printf("REALITY Conn.Verified: %v\n", verifier.verified)
 	}
 
+	clientConn := &realityClientConnWrapper{uConn}
 	if !verifier.verified {
-		go realityClientFallback(e.ctx, e.HandshakeTimeout(), uConn, e.uClient.ServerName(), e.uClient.id)
+		go realityClientFallback(e.ctx, e.HandshakeTimeout(), clientConn, e.uClient.ServerName(), e.uClient.id)
 		return nil, errRealityVerificationFailed
 	}
 
-	return &realityClientConnWrapper{uConn}, nil
+	return clientConn, nil
 }
 
-func realityClientFallback(ctx context.Context, timeout time.Duration, uConn net.Conn, serverName string, fingerprint utls.ClientHelloID) {
+func realityClientFallback(ctx context.Context, timeout time.Duration, uConn Conn, serverName string, fingerprint utls.ClientHelloID) {
 	if timeout > 0 {
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithTimeout(ctx, timeout)
@@ -225,12 +229,7 @@ func realityClientFallback(ctx context.Context, timeout time.Duration, uConn net
 		uConn.Close()
 	})
 	defer stop()
-	transport := &http2.Transport{
-		DialTLSContext: func(ctx context.Context, network, addr string, config *tls.Config) (net.Conn, error) {
-			return uConn, nil
-		},
-	}
-	serverAddress := M.ParseSocksaddrHostPort(serverName, 0)
+	serverAddress := M.ParseSocksaddrHostPort(serverName, 443)
 	host := serverAddress.AddrString()
 	if serverAddress.IsIPv6() {
 		host = "[" + host + "]"
@@ -241,7 +240,25 @@ func realityClientFallback(ctx context.Context, timeout time.Duration, uConn net
 	}
 	request.Header.Set("User-Agent", fingerprint.Client)
 	request.AddCookie(&http.Cookie{Name: "padding", Value: strings.Repeat("0", mRand.Intn(32)+30)})
-	response, err := transport.RoundTrip(request)
+	var protocols http.Protocols
+	if uConn.ConnectionState().NegotiatedProtocol == "h2" {
+		protocols.SetHTTP2(true)
+		protocols.SetUnencryptedHTTP2(true)
+	} else {
+		protocols.SetHTTP1(true)
+	}
+	transport := http.Transport{
+		Protocols: &protocols,
+		DialTLSContext: func(context.Context, string, string) (net.Conn, error) {
+			return uConn, nil
+		},
+	}
+	clientConn, err := transport.NewClientConn(ctx, "https", serverAddress.String())
+	if err != nil {
+		return
+	}
+	defer clientConn.Close()
+	response, err := clientConn.RoundTrip(request)
 	if err != nil {
 		return
 	}
