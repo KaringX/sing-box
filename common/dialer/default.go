@@ -124,7 +124,7 @@ func NewDefault(ctx context.Context, options option.DialerOptions) (*DefaultDial
 					networkFallbackDelay = defaultOptions.FallbackDelay
 				}
 				if networkStrategy == nil {
-					networkStrategy = common.Ptr(C.NetworkStrategyDefault)
+					networkStrategy = new(C.NetworkStrategyDefault)
 					defaultNetworkStrategy = true
 				}
 				bindFunc := networkManager.ProtectFunc()
@@ -168,6 +168,9 @@ func NewDefault(ctx context.Context, options option.DialerOptions) (*DefaultDial
 		dialer.Timeout = time.Duration(options.ConnectTimeout)
 	} else {
 		dialer.Timeout = C.TCPConnectTimeout
+	}
+	if options.TCPMultiPath {
+		dialer.SetMultipathTCP(true)
 	}
 	if options.DisableTCPKeepAlive {
 		dialer.KeepAlive = -1
@@ -235,9 +238,7 @@ func NewDefault(ctx context.Context, options option.DialerOptions) (*DefaultDial
 		udpDialer6.LocalAddr = &net.UDPAddr{IP: net.IPv6unspecified, Port: int(options.UDPBindPort)}
 		udpAddr6 = M.SocksaddrFrom(netip.IPv6Unspecified(), options.UDPBindPort).String()
 	}
-	if options.TCPMultiPath {
-		dialer4.SetMultipathTCP(true)
-	}
+
 	//hiddify begin
 	var tlsFragment *TLSFragment = nil
 	if options.TLSFragment != nil && options.TLSFragment.Enabled {

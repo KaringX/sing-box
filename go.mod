@@ -2,9 +2,11 @@ module github.com/sagernet/sing-box
 
 go 1.27.0
 
-require (
+require ( //karing
 	filippo.io/age v1.3.1
-	github.com/anthropics/anthropic-sdk-go v1.26.0
+	filippo.io/edwards25519 v1.2.0
+	github.com/Diniboy1123/connect-ip-go v0.0.0-20260409225322-8d7bb0a858a2
+	github.com/alitto/pond v1.9.2
 	github.com/anytls/sing-anytls v0.0.11
 	github.com/caddyserver/certmagic v0.25.3-0.20260421143802-60d9d8b415d6
 	github.com/caddyserver/zerossl v0.1.5
@@ -13,25 +15,33 @@ require (
 	github.com/cretz/bine v0.2.0
 	github.com/database64128/tfo-go/v2 v2.4.2
 	github.com/dblohm7/wingoes v0.0.0-20240119213807-a09d6be7affa
+	github.com/enfein/mieru/v3 v3.37.0
+	github.com/getsentry/sentry-go v0.49.0
 	github.com/go-chi/chi/v5 v5.2.5
 	github.com/go-chi/render v1.0.3
+	github.com/gobwas/ws v1.4.0
 	github.com/godbus/dbus/v5 v5.2.2
 	github.com/gofrs/uuid/v5 v5.5.1
+	github.com/golang-migrate/migrate/v4 v4.20.1
 	github.com/insomniacslk/dhcp v0.0.0-20260220084031-5adc3eb26f91
 	github.com/jsimonetti/rtnetlink v1.4.1
-	github.com/keybase/go-keychain v0.0.1
+	github.com/klauspost/compress v1.20.0
+	github.com/klauspost/cpuid/v2 v2.4.0
 	github.com/libdns/acmedns v0.5.0
 	github.com/libdns/alidns v1.0.6
 	github.com/libdns/cloudflare v0.2.2
 	github.com/libdns/libdns v1.1.1
 	github.com/logrusorgru/aurora v2.0.3+incompatible
 	github.com/mattn/go-runewidth v0.0.27
+	github.com/mattn/go-sqlite3 v1.14.50
 	github.com/mdlayher/netlink v1.11.2
+	github.com/metacubex/mihomo v1.19.31
+	github.com/metacubex/sing v0.5.7
 	github.com/metacubex/utls v1.9.0-alpha.1
 	github.com/mholt/acmez/v3 v3.1.6
 	github.com/miekg/dns v1.1.72
-	github.com/openai/openai-go/v3 v3.26.0
 	github.com/oschwald/maxminddb-golang v1.13.1
+	github.com/pires/go-proxyproto v0.15.0 //hiddify
 	github.com/pkg/sftp v1.13.10
 	github.com/sagernet/asc-go v0.0.0-20260914163356-9e3d45a797c1
 	github.com/sagernet/bbolt v0.0.0-20261124060517-2ab7bd6d2bff
@@ -45,27 +55,30 @@ require (
 	github.com/sagernet/netlink v0.0.0-20261125120807-b006b90aa077
 	github.com/sagernet/nftables v0.3.0-mod.4.0.20261114074246-0b310c3e010b
 	github.com/sagernet/quic-go v0.61.0-sing-box-mod.16
-	github.com/sagernet/sing v0.9.7-0.20261206004712-46da6330808e
-	github.com/sagernet/sing-cloudflared v0.1.4-0.20261130041832-2a193a6e353e
+	github.com/sagernet/sing v0.9.7-0.20261215065025-7151e5119da6
+	github.com/sagernet/sing-cloudflared v0.1.4-0.20261215151234-52a3a5dde868
 	github.com/sagernet/sing-mux v0.3.10-0.20261130041420-bc4e03cf6f04
-	github.com/sagernet/sing-openconnect v0.1.1-0.20261203142749-a72ef1dd4ddf
-	github.com/sagernet/sing-openvpn v0.1.1-0.20261125120933-494cce526aab
+	github.com/sagernet/sing-openconnect v0.1.1-0.20261217090357-61861c9f342a
+	github.com/sagernet/sing-openvpn v0.1.1-0.20261215040643-541f0c235023
 	github.com/sagernet/sing-quic v0.7.2-0.20261207120018-a512d1004402
-	github.com/sagernet/sing-shadowsocks v0.2.9-0.20260929204512-65740e0f0e3e
+	github.com/sagernet/sing-shadowsocks v0.2.9-0.20261213143948-b7c69cd26154
 	github.com/sagernet/sing-shadowsocks2 v0.2.2-0.20261130040933-46f0d2cda3d6
 	github.com/sagernet/sing-shadowtls v0.2.2-0.20261130041900-48a23e99c5db
 	github.com/sagernet/sing-snell v0.0.0-20261130040758-408285b2f496
-	github.com/sagernet/sing-tun v0.9.7-0.20261210153310-9920e8469dfc
-	github.com/sagernet/sing-usbip v0.0.0-20261207105222-acdb2783a594
+	github.com/sagernet/sing-tun v0.9.7-0.20261215065133-72d5a0b1f096
+	github.com/sagernet/sing-usbip v0.0.0-20261215065319-9b98aa2e5327
 	github.com/sagernet/sing-vmess v0.2.9-0.20261130040717-f97239c0f17e
 	github.com/sagernet/smux v1.5.50-sing-box-mod.1
-	github.com/sagernet/tailscale v1.102.1-sing-box-1.14-mod.5.0.20261019070639-79c1732442a9
-	github.com/sagernet/wireguard-go v0.0.8-0.20261125120826-afd160a056dc
+	github.com/sagernet/tailscale v1.102.1-sing-box-1.14-mod.5.0.20261213132550-c303525bc0f0
+	github.com/sagernet/wireguard-go v0.0.8-0.20261213132849-e688beddfd07
 	github.com/sagernet/ws v0.0.0-20231204124109-acfe8907c854
+	github.com/shirou/gopsutil/v3 v3.24.5
 	github.com/spf13/cobra v1.10.2
 	github.com/stretchr/testify v1.12.1
 	github.com/tailscale/go-winio v0.0.0-20231025203758-c4f33415bf55
+	github.com/valyala/fastjson v1.6.10
 	github.com/vishvananda/netns v0.0.5
+	github.com/yosida95/uritemplate/v3 v3.0.2
 	go.uber.org/zap v1.27.1
 	go4.org/netipx v0.0.0-20231129151722-fdeea329fbba
 	golang.org/x/crypto v0.55.0
@@ -79,31 +92,8 @@ require (
 	golang.zx2c4.com/wireguard/wgctrl v0.0.0-20241231184526-a9ab2273dd10
 	google.golang.org/grpc v1.82.0
 	google.golang.org/protobuf v1.36.11
-	howett.net/plist v1.0.1
-)
-
-require github.com/pires/go-proxyproto v0.15.0 //hiddify
-
-require ( // https://github.com/shtorm-7/sing-box-extended
-	filippo.io/edwards25519 v1.2.0
-	github.com/Diniboy1123/connect-ip-go v0.0.0-20260409225322-8d7bb0a858a2
-	github.com/gobwas/ws v1.4.0
-	github.com/yosida95/uritemplate/v3 v3.0.2
-)
-
-require ( //karing
-	github.com/alitto/pond v1.9.2
-	github.com/enfein/mieru/v3 v3.37.0
-	github.com/getsentry/sentry-go v0.49.0
-	github.com/golang-migrate/migrate/v4 v4.20.1
-	github.com/klauspost/compress v1.20.0
-	github.com/klauspost/cpuid/v2 v2.4.0
-	github.com/mattn/go-sqlite3 v1.14.50
-	github.com/metacubex/mihomo v1.19.31
-	github.com/metacubex/sing v0.5.7
-	github.com/shirou/gopsutil/v3 v3.24.5
-	github.com/valyala/fastjson v1.6.10
 	gopkg.in/natefinch/lumberjack.v2 v2.2.1
+	howett.net/plist v1.0.1
 	lukechampine.com/blake3 v1.3.0
 )
 
@@ -249,10 +239,6 @@ require (
 	github.com/tailscale/netlink v1.1.1-0.20240822203006-4d49adab4de7 // indirect
 	github.com/tailscale/peercred v0.0.0-20250107143737-35a0c7bd7edc // indirect
 	github.com/tailscale/web-client-prebuilt v0.0.0-20250124233751-d4cd19a26976 // indirect
-	github.com/tidwall/gjson v1.18.0 // indirect
-	github.com/tidwall/match v1.1.1 // indirect
-	github.com/tidwall/pretty v1.2.1 // indirect
-	github.com/tidwall/sjson v1.2.5 // indirect
 	github.com/tjfoc/gmsm v1.4.1 // indirect
 	github.com/tklauser/go-sysconf v0.3.12 // indirect
 	github.com/tklauser/numcpus v0.6.1 // indirect
