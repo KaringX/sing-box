@@ -49,7 +49,7 @@ func (o *APIDashboardOptions) UnmarshalJSON(bytes []byte) error {
 		o.Enabled = true
 		return nil
 	}
-	return json.UnmarshalDisallowUnknownFields(bytes, (*_APIDashboardOptions)(o))
+	return json.UnmarshalAllowUnknownFields(bytes, (*_APIDashboardOptions)(o)) //karing
 }
 
 func (o APIDashboardOptions) DescribeSchema(builder schema.Builder) (*schema.Node, error) {

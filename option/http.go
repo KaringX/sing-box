@@ -103,7 +103,7 @@ func (h *HTTPClient) UnmarshalJSON(content []byte) error {
 func unmarshalHTTPClientVersionOptions(content []byte, baseStruct any, options *_HTTPClientOptions) error {
 	switch options.Version {
 	case 1:
-		return json.UnmarshalDisallowUnknownFields(content, baseStruct)
+		return json.UnmarshalAllowUnknownFields(content, baseStruct) //karing
 	case 0, 2:
 		options.Version = 2
 		return badjson.UnmarshallExcluded(content, baseStruct, &options.HTTP2Options)

@@ -57,7 +57,7 @@ func (o *TailscaleSSHServerOptions) UnmarshalJSON(bytes []byte) error {
 	if err == nil {
 		return nil
 	}
-	return json.UnmarshalDisallowUnknownFields(bytes, (*_TailscaleSSHServerOptions)(o))
+	return json.UnmarshalAllowUnknownFields(bytes, (*_TailscaleSSHServerOptions)(o)) //karing
 }
 
 func (o TailscaleSSHServerOptions) DescribeSchema(builder schema.Builder) (*schema.Node, error) {

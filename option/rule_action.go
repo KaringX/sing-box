@@ -80,7 +80,7 @@ func (r *RuleAction) UnmarshalJSON(data []byte) error {
 	}
 	if v == nil {
 		// check unknown fields
-		return json.UnmarshalDisallowUnknownFields(data, &_RuleAction{})
+		return json.UnmarshalAllowUnknownFields(data, &_RuleAction{}) //karing
 	}
 	err = badjson.UnmarshallExcluded(data, (*_RuleAction)(r), v)
 	if err != nil {
@@ -149,9 +149,6 @@ func (r *DNSRuleAction) UnmarshalJSONContext(ctx context.Context, data []byte) e
 	default:
 		return E.New("unknown DNS rule action: " + r.Action)
 	}
-	//if v == nil { //karing
-	//	return json.UnmarshalDisallowUnknownFields(data, &_DNSRuleAction{})
-	//}
 	err = badjson.UnmarshallExcludedContext(ctx, data, (*_DNSRuleAction)(r), v)
 	if err != nil {
 		return E.Cause(err, string(data)) //karing
@@ -210,7 +207,7 @@ func (c FallbackDelayCompat) DescribeSchema(builder schema.Builder) (*schema.Nod
 type RouteOptionsActionOptions RawRouteOptionsActionOptions
 
 func (r *RouteOptionsActionOptions) UnmarshalJSON(data []byte) error {
-	err := json.UnmarshalDisallowUnknownFields(data, (*RawRouteOptionsActionOptions)(r))
+	err := json.UnmarshalAllowUnknownFields(data, (*RawRouteOptionsActionOptions)(r)) //karing
 	if err != nil {
 		return err
 	}
@@ -249,7 +246,7 @@ type AbstractDNSRouteActionOptions struct {
 type DNSRouteOptionsActionOptions AbstractDNSRouteActionOptions
 
 func (r *DNSRouteOptionsActionOptions) UnmarshalJSON(data []byte) error {
-	err := json.UnmarshalDisallowUnknownFields(data, (*AbstractDNSRouteActionOptions)(r))
+	err := json.UnmarshalAllowUnknownFields(data, (*AbstractDNSRouteActionOptions)(r)) //karing
 	if err != nil {
 		return err
 	}
@@ -275,7 +272,7 @@ func (r RejectActionOptions) MarshalJSON() ([]byte, error) {
 }
 
 func (r *RejectActionOptions) UnmarshalJSON(bytes []byte) error {
-	err := json.UnmarshalDisallowUnknownFields(bytes, (*_RejectActionOptions)(r))
+	err := json.UnmarshalAllowUnknownFields(bytes, (*_RejectActionOptions)(r)) //karing
 	if err != nil {
 		return err
 	}

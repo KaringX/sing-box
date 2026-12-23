@@ -89,7 +89,7 @@ func (o *OptimisticDNSOptions) UnmarshalJSON(bytes []byte) error {
 	if err == nil {
 		return nil
 	}
-	return json.UnmarshalDisallowUnknownFields(bytes, (*_OptimisticDNSOptions)(o))
+	return json.UnmarshalAllowUnknownFields(bytes, (*_OptimisticDNSOptions)(o)) //karing
 }
 
 func (o OptimisticDNSOptions) DescribeSchema(builder schema.Builder) (*schema.Node, error) {
