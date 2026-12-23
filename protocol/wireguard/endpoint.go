@@ -51,11 +51,12 @@ type Endpoint struct {
 
 func NewEndpoint(ctx context.Context, router adapter.Router, logger log.ContextLogger, tag string, options option.WireGuardEndpointOptions) (adapter.Endpoint, error) {
 	ep := &Endpoint{
-		Adapter:   endpoint.NewAdapterWithDialerOptions(C.TypeWireGuard, tag, []string{N.NetworkTCP, N.NetworkUDP, N.NetworkICMP}, options.DialerOptions),
-		ctx:       ctx,
-		router:    router,
-		dnsRouter: service.FromContext[adapter.DNSRouter](ctx),
-		logger:    logger,
+		Adapter:        endpoint.NewAdapterWithDialerOptions(C.TypeWireGuard, tag, []string{N.NetworkTCP, N.NetworkUDP, N.NetworkICMP}, options.DialerOptions),
+		ctx:            ctx,
+		router:         router,
+		dnsRouter:      service.FromContext[adapter.DNSRouter](ctx),
+		logger:         logger,
+		localAddresses: options.Address,
 	}
 	if options.Detour != "" && options.ListenPort != 0 {
 		return ep, E.New("`listen_port` is conflict with `detour`") //karing

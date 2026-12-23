@@ -149,6 +149,11 @@ func (r *DNSRuleAction) UnmarshalJSONContext(ctx context.Context, data []byte) e
 	default:
 		return E.New("unknown DNS rule action: " + r.Action)
 	}
+	/* karing
+	if v == nil {
+		return json.UnmarshalDisallowUnknownFields(data, &_DNSRuleAction{})
+	}
+	*/
 	err = badjson.UnmarshallExcludedContext(ctx, data, (*_DNSRuleAction)(r), v)
 	if err != nil {
 		return E.Cause(err, string(data)) //karing

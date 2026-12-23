@@ -477,6 +477,8 @@ type clientEncryptionConfig struct {
 	padding string
 }
 
+var clientEncryptionPaddingPattern = regexp.MustCompile(`^[0-9]+-[0-9]+-[0-9]+$`)
+
 func parseClientEncryption(raw string) (clientEncryptionConfig, error) {
 	var cfg clientEncryptionConfig
 	raw = strings.TrimSpace(raw)
@@ -515,6 +517,10 @@ func parseClientEncryption(raw string) (clientEncryptionConfig, error) {
 		if segment == "" {
 			return cfg, E.New("invalid empty segment in encryption string")
 		}
+		if paddingPhase && len(segment) < 20 && clientEncryptionPaddingPattern.MatchString(segment) {
+			paddingParts = append(paddingParts, segment)
+			continue
+		}
 		if data, err := base64.RawURLEncoding.DecodeString(segment); err == nil {
 			if len(data) == 32 || len(data) == 1184 {
 				cfg.keys = append(cfg.keys, data)
@@ -522,10 +528,6 @@ func parseClientEncryption(raw string) (clientEncryptionConfig, error) {
 				continue
 			}
 			return cfg, E.New("invalid encryption key length: ", len(data))
-		}
-		if paddingPhase {
-			paddingParts = append(paddingParts, segment)
-			continue
 		}
 		return cfg, E.New("invalid encryption key: ", segment)
 	}

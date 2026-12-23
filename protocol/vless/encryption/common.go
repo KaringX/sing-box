@@ -113,7 +113,7 @@ func (c *CommonConn) Read(b []byte) (int, error) {
 	if _, err := io.ReadFull(c.Conn, peerHeader[:]); err != nil {
 		return 0, err
 	}
-	l, err := DecodeHeader(peerHeader[:]) // l: 17~17000
+	l, err := DecodeHeader(peerHeader[:]) // l: 17~16640
 	if err != nil {
 		if c.Client != nil && errors.Is(err, ErrInvalidHeader) { // client's 0-RTT
 			c.Client.RWLock.Lock()
@@ -238,7 +238,7 @@ func DecodeHeader(h []byte) (l int, err error) {
 	if h[0] != 23 || h[1] != 3 || h[2] != 3 {
 		l = 0
 	}
-	if l < 17 || l > 17000 { // TODO: TLSv1.3 max length
+	if l < 17 || l > 16640 { // TLS 1.3 max record: 16384 + 256 (RFC 8446 §5.2)
 		err = fmt.Errorf("%w: %v", ErrInvalidHeader, h[:5]) // DO NOT CHANGE: relied by client's Read()
 	}
 	return
@@ -248,7 +248,8 @@ func ParsePadding(padding string, paddingLens, paddingGaps *[][3]int) (err error
 	if padding == "" {
 		return
 	}
-	maxLen := 0
+	const maximumPaddingLength = 18 + 65535
+	remainingPaddingLength := maximumPaddingLength
 	for i, s := range strings.Split(padding, ".") {
 		x := strings.Split(s, "-")
 		if len(x) < 3 || x[0] == "" || x[1] == "" || x[2] == "" {
@@ -268,14 +269,15 @@ func ParsePadding(padding string, paddingLens, paddingGaps *[][3]int) (err error
 			return E.New("first padding length must not be smaller than 35")
 		}
 		if i%2 == 0 {
+			paddingLength := max(y[1], y[2])
+			if paddingLength > remainingPaddingLength {
+				return E.New("total padding length must not be larger than ", maximumPaddingLength)
+			}
+			remainingPaddingLength -= paddingLength
 			*paddingLens = append(*paddingLens, y)
-			maxLen += max(y[1], y[2])
 		} else {
 			*paddingGaps = append(*paddingGaps, y)
 		}
-	}
-	if maxLen > 18+65535 {
-		return E.New("total padding length must not be larger than 65553")
 	}
 	return
 }
