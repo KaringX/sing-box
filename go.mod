@@ -48,9 +48,9 @@ replace github.com/metacubex/sing-shadowsocks2 => github.com/Restia-Ashbell/sing
 
 require (
 	filippo.io/age v1.3.1
-	filippo.io/edwards25519 v1.2.0
-	github.com/Diniboy1123/connect-ip-go v0.0.0-20260409225322-8d7bb0a858a2
-	github.com/alitto/pond v1.9.2
+	filippo.io/edwards25519 v1.2.0 // https://github.com/shtorm-7/sing-box-extended
+	github.com/Diniboy1123/connect-ip-go v0.0.0-20260409225322-8d7bb0a858a2 // https://github.com/shtorm-7/sing-box-extended
+	github.com/alitto/pond v1.9.2 // karing
 	github.com/anytls/sing-anytls v0.0.11
 	github.com/caddyserver/certmagic v0.25.3-0.20260421143802-60d9d8b415d6
 	github.com/caddyserver/zerossl v0.1.5
@@ -59,28 +59,28 @@ require (
 	github.com/cretz/bine v0.2.0
 	github.com/database64128/tfo-go/v2 v2.4.2
 	github.com/dblohm7/wingoes v0.0.0-20240119213807-a09d6be7affa
-	github.com/enfein/mieru/v3 v3.41.0
-	github.com/getsentry/sentry-go v0.49.0
+	github.com/enfein/mieru/v3 v3.41.0 // https://github.com/shtorm-7/sing-box-extended
+	github.com/getsentry/sentry-go v0.49.0 // karing
 	github.com/go-chi/chi/v5 v5.2.5
 	github.com/go-chi/render v1.0.3
-	github.com/gobwas/ws v1.4.0
+	github.com/gobwas/ws v1.4.0 // https://github.com/shtorm-7/sing-box-extended
 	github.com/godbus/dbus/v5 v5.2.2
 	github.com/gofrs/uuid/v5 v5.5.1
-	github.com/golang-migrate/migrate/v4 v4.20.1
+	github.com/golang-migrate/migrate/v4 v4.20.1 // karing
 	github.com/insomniacslk/dhcp v0.0.0-20260220084031-5adc3eb26f91
 	github.com/jsimonetti/rtnetlink v1.4.1
-	github.com/klauspost/compress v1.20.0
-	github.com/klauspost/cpuid/v2 v2.4.0
+	github.com/klauspost/compress v1.20.0 // karing
+	github.com/klauspost/cpuid/v2 v2.4.0 // karing
 	github.com/libdns/acmedns v0.5.0
 	github.com/libdns/alidns v1.0.6
 	github.com/libdns/cloudflare v0.2.2
 	github.com/libdns/libdns v1.1.1
 	github.com/logrusorgru/aurora v2.0.3+incompatible
 	github.com/mattn/go-runewidth v0.0.27
-	github.com/mattn/go-sqlite3 v1.14.50
+	github.com/mattn/go-sqlite3 v1.14.50 // karing
 	github.com/mdlayher/netlink v1.11.2
-	github.com/metacubex/mihomo v1.19.35
-	github.com/metacubex/sing v0.5.9
+	github.com/metacubex/mihomo v1.19.35 // karing
+	github.com/metacubex/sing v0.5.9 // karing
 	github.com/metacubex/utls v1.9.0-alpha.1
 	github.com/mholt/acmez/v3 v3.1.6
 	github.com/miekg/dns v1.1.72
@@ -116,13 +116,13 @@ require (
 	github.com/sagernet/tailscale v1.102.1-sing-box-1.14-mod.5.0.20261213132550-c303525bc0f0
 	github.com/sagernet/wireguard-go v0.0.8-0.20261213132849-e688beddfd07
 	github.com/sagernet/ws v0.0.0-20231204124109-acfe8907c854
-	github.com/shirou/gopsutil/v3 v3.24.5
+	github.com/shirou/gopsutil/v3 v3.24.5 // karing
 	github.com/spf13/cobra v1.10.2
 	github.com/stretchr/testify v1.12.1
 	github.com/tailscale/go-winio v0.0.0-20231025203758-c4f33415bf55
-	github.com/valyala/fastjson v1.6.10
+	github.com/valyala/fastjson v1.6.10 // karing
 	github.com/vishvananda/netns v0.0.5
-	github.com/yosida95/uritemplate/v3 v3.0.2
+	github.com/yosida95/uritemplate/v3 v3.0.2 // https://github.com/shtorm-7/sing-box-extended
 	go.uber.org/zap v1.27.1
 	go4.org/netipx v0.0.0-20260823151212-3075585bcbeb
 	golang.org/x/crypto v0.55.0
@@ -136,9 +136,9 @@ require (
 	golang.zx2c4.com/wireguard/wgctrl v0.0.0-20241231184526-a9ab2273dd10
 	google.golang.org/grpc v1.82.0
 	google.golang.org/protobuf v1.36.11
-	gopkg.in/natefinch/lumberjack.v2 v2.2.1
+	gopkg.in/natefinch/lumberjack.v2 v2.2.1 // karing
 	howett.net/plist v1.0.1
-	lukechampine.com/blake3 v1.3.0
+	lukechampine.com/blake3 v1.3.0 // karing
 )
 
 require (
