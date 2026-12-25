@@ -10,8 +10,6 @@ import (
 	"github.com/sagernet/sing-box/dns"
 	"github.com/sagernet/sing-box/log"
 	"github.com/sagernet/sing-box/option"
-	E "github.com/sagernet/sing/common/exceptions"
-	"github.com/sagernet/sing/service"
 	"github.com/sagernet/sing/service/filemanager"
 
 	mDNS "github.com/miekg/dns"
@@ -28,17 +26,16 @@ var (
 
 type Transport struct {
 	dns.TransportAdapter
-	ctx        context.Context //karing
 	files      []*File
 	predefined map[string][]netip.Addr
-	cnames     map[string]string //karing
+	cname      map[string]string //karing
 }
 
 func NewTransport(ctx context.Context, logger log.ContextLogger, tag string, options option.HostsDNSServerOptions) (adapter.DNSTransport, error) {
 	var (
 		files      []*File
 		predefined = make(map[string][]netip.Addr)
-		cnames     = make(map[string]string) //karing
+		cname      = make(map[string]string) //karing
 	)
 	if len(options.Path) == 0 {
 		defaultFile, err := NewDefault()
@@ -57,16 +54,24 @@ func NewTransport(ctx context.Context, logger log.ContextLogger, tag string, opt
 		}
 	}
 	if options.CName != nil { //karing
+		configuredCNames := make(map[string]string)
 		for _, entry := range options.CName.Entries() {
-			cnames[mDNS.CanonicalName(entry.Key)] = mDNS.CanonicalName(entry.Value)
+			configuredCNames[mDNS.CanonicalName(entry.Key)] = mDNS.CanonicalName(entry.Value)
+		}
+		for _, entry := range options.CName.Entries() {
+			domain := mDNS.CanonicalName(entry.Key)
+			target, err := resolveCName(domain, configuredCNames)
+			if err != nil {
+				return nil, err
+			}
+			cname[domain] = target
 		}
 	}
 	return &Transport{
 		TransportAdapter: dns.NewTransportAdapter(C.DNSTypeHosts, tag, nil),
-		ctx:              ctx, //karing
 		files:            files,
 		predefined:       predefined,
-		cnames:           cnames, //karing
+		cname:            cname, //karing
 	}, nil
 }
 
@@ -78,7 +83,7 @@ func (t *Transport) Reset() {
 }
 
 func (t *Transport) PreferredDomain(domain string) bool {
-	if _, loaded := t.cnames[domain]; loaded { //karing
+	if _, loaded := t.cname[domain]; loaded { //karing
 		return true
 	}
 	if _, loaded := t.predefined[domain]; loaded {
@@ -96,12 +101,9 @@ func (t *Transport) Exchange(ctx context.Context, message *mDNS.Msg) (*mDNS.Msg,
 	question := message.Question[0]
 	domain := mDNS.CanonicalName(question.Name)
 	if question.Qtype == mDNS.TypeA || question.Qtype == mDNS.TypeAAAA {
-		cnameTarget, cnameFound, err := t.resolveCName(domain) //karing
-		if err != nil {                                        //karing
-			return nil, err
-		}
-		if cnameFound { //karing
-			domain = cnameTarget
+		target, found := t.cname[domain] //karing
+		if found {                       //karing
+			domain = target
 		}
 		if addresses, ok := t.predefined[domain]; ok {
 			return dns.FixedResponse(message.Id, question, addresses, C.DefaultDNSTTL), nil
@@ -112,18 +114,13 @@ func (t *Transport) Exchange(ctx context.Context, message *mDNS.Msg) (*mDNS.Msg,
 				return dns.FixedResponse(message.Id, question, addresses, C.DefaultDNSTTL), nil
 			}
 		}
-		if cnameFound { //karing
-			dnsRouter := service.FromContext[adapter.DNSRouter](t.ctx)
-			if dnsRouter == nil {
-				return nil, E.New("DNS router not found")
-			}
-			addresses, err := dnsRouter.Lookup(ctx, mDNS.CanonicalName(domain), adapter.DNSQueryOptions{})
-			if err != nil {
-				return nil, err
-			}
-			if len(addresses) > 0 {
-				return dns.FixedResponse(message.Id, question, addresses, C.DefaultDNSTTL), nil
-			}
+		if found { //karing
+			return dns.FixedResponseCNAME(message.Id, question, domain, C.DefaultDNSTTL), nil
+		}
+	} else if question.Qtype == mDNS.TypeCNAME { //karing
+		target, found := t.cname[domain]
+		if found {
+			return dns.FixedResponseCNAME(message.Id, question, target, C.DefaultDNSTTL), nil
 		}
 	}
 	return &mDNS.Msg{
