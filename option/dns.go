@@ -179,6 +179,7 @@ func (o *DNSServerAddressOptions) ReplaceServerOptions(options ServerOptions) {
 type HostsDNSServerOptions struct {
 	Path       badoption.Listable[string]                                `json:"path,omitempty"`
 	Predefined *badjson.TypedMap[string, badoption.Listable[netip.Addr]] `json:"predefined,omitempty"`
+	CName      *badjson.TypedMap[string, string]                         `json:"cname,omitempty"` //karing
 }
 
 type RawLocalDNSServerOptions struct {
