@@ -3,7 +3,6 @@ package group
 
 import (
 	"context"
-	"sync"
 	"time"
 
 	"github.com/sagernet/sing-box/adapter"
@@ -222,84 +221,110 @@ func (g *URLTestGroup) loopHealthCheckSelected() {
 	}
 }
 
-func (b *urlTestBatch) batchTest(outbounds []adapter.Outbound, link string, interval time.Duration, force bool, callback func(bool)) { //karing
+func (b *urlTestBatch) batchTest(outbounds []adapter.Outbound, link string, interval time.Duration, force bool, callback func(bool)) {
 	pool := b.batchPool
+	defer pool.StopAndWait()
 	group := pool.Group()
 	count := 0
 
-	var resultAccess sync.Mutex
-	for _, detour := range outbounds {
-		tag := detour.Tag()
-		realTag := detour.Tag()
-		if b.checked[realTag] {
-			continue
-		}
-		detourType := detour.Type()
-		if detourType == C.TypeURLTest {
-			continue
-		}
-		if detourType == C.TypeSelector {
-			continue
-		}
-		history := b.history.LoadURLTestHistory(realTag)
-		if !force && history != nil && time.Since(history.Time) < interval {
-			continue
-		}
-		b.checked[realTag] = true
-		p, loaded := b.outbound.Outbound(realTag)
-		if !loaded {
-			continue
-		}
-		pauseManager := service.FromContext[pause.Manager](b.ctx)
-		if pauseManager == nil {
-			return
-		}
-		if pauseManager.IsNetworkPaused() {
-			pauseManager.WaitActive()
-		}
-		group.Submit(func() {
-			testCtx, cancel := context.WithTimeout(b.ctx, C.TCPTimeout)
-			defer cancel()
-			t, _, err := urltest.URLTest(testCtx, link, p)
+	// Traverse on the caller goroutine; only leaf probes occupy pool workers.
+	// Nested URL tests keep their own settings and lifecycle, as in upstream.
+	var visit func([]adapter.Outbound)
+	visit = func(outbounds []adapter.Outbound) {
+		for _, detour := range outbounds {
+			if b.ctx.Err() != nil {
+				return
+			}
+			tag := detour.Tag()
+			if b.checked[tag] {
+				continue
+			}
+			b.checked[tag] = true
+			switch nested := detour.(type) {
+			case *URLTest:
+				b.groups = append(b.groups, nested)
+				// A nested group owns its pool. Drain this pool first so this
+				// call tree cannot run both pools' leaf probes simultaneously.
+				// Independent URL tests are not covered by this limit.
+				group.Wait()
+				if b.ctx.Err() != nil {
+					return
+				}
+				nestedResult, _ := nested.group.urlTest(b.ctx, force)
+				b.access.Lock()
+				for tag, result := range nestedResult {
+					b.result[tag] = result
+				}
+				b.access.Unlock()
+				if len(nestedResult) > 0 && b.ctx.Err() == nil {
+					count++
+					if count%10 == 0 && callback != nil {
+						callback(true)
+					}
+				}
+				continue
+			case adapter.OutboundGroup:
+				b.groups = append(b.groups, nested)
+				for _, memberTag := range nested.All() {
+					if member, loaded := b.outbound.Outbound(memberTag); loaded {
+						visit([]adapter.Outbound{member})
+					}
+				}
+				continue
+			}
+			history := b.history.LoadURLTestHistory(tag)
+			if !force && history != nil && time.Since(history.Time) < interval {
+				continue
+			}
+			p, loaded := b.outbound.Outbound(tag)
+			if !loaded {
+				continue
+			}
 			pauseManager := service.FromContext[pause.Manager](b.ctx)
 			if pauseManager == nil {
 				return
 			}
-			if err != nil {
-				b.logger.Debug("outbound ", tag, " unavailable: ", err)
-				b.history.StoreURLTestHistory(realTag, &adapter.URLTestHistory{
-					Time:  time.Now(),
-					Delay: 0,
-					Err:   err.Error(),
-				})
-			} else {
-				b.logger.Debug("outbound ", tag, " available: ", t, "ms")
-				b.history.StoreURLTestHistory(realTag, &adapter.URLTestHistory{
-					Time:  time.Now(),
-					Delay: t,
-					Err:   "",
-				})
+			if pauseManager.IsNetworkPaused() {
+				pauseManager.WaitActiveContext(b.ctx)
 			}
-			resultAccess.Lock()
-			if err == nil {
-				b.result[tag] = adapter.URLTestResult{Delay: t, Err: ""}
-			} else {
-				b.result[tag] = adapter.URLTestResult{Delay: 0, Err: err.Error()}
+			if b.ctx.Err() != nil {
+				return
 			}
-			resultAccess.Unlock()
-		})
-		count++
-		pauseManager = service.FromContext[pause.Manager](b.ctx)
-		if pauseManager == nil {
-			return
-		}
-		if count%10 == 0 || count == len(outbounds) {
-			group.Wait()
-
-			if callback != nil {
-				callback(true)
+			group.Submit(func() {
+				testCtx, cancel := context.WithTimeout(b.ctx, C.TCPTimeout)
+				defer cancel()
+				t, _, err := urltest.URLTest(testCtx, link, p)
+				// Cancellation of the caller is not evidence that a proxy failed.
+				if b.ctx.Err() != nil {
+					return
+				}
+				result := adapter.URLTestResult{Delay: t}
+				if err != nil {
+					b.logger.Debug("outbound ", tag, " unavailable: ", err)
+					result.Delay = 0
+					result.Err = err.Error()
+				} else {
+					b.logger.Debug("outbound ", tag, " available: ", t, "ms")
+				}
+				b.history.StoreURLTestHistory(tag, &adapter.URLTestHistory{
+					Time: time.Now(), Delay: result.Delay, Err: result.Err,
+				})
+				b.access.Lock()
+				b.result[tag] = result
+				b.access.Unlock()
+			})
+			count++
+			if count%10 == 0 {
+				group.Wait()
+				if callback != nil && b.ctx.Err() == nil {
+					callback(true)
+				}
 			}
 		}
 	}
-	pool.StopAndWait()
+	visit(outbounds)
+	group.Wait()
+	if count%10 != 0 && callback != nil && b.ctx.Err() == nil {
+		callback(true)
+	}
 }
