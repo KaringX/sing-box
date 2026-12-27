@@ -3,6 +3,7 @@ package rule
 import (
 	"context"
 	"net"
+	"net/netip"
 	"sync/atomic"
 	"testing"
 
@@ -44,6 +45,19 @@ func (r *ruleSetItemTestRouter) RuleSet(tag string) (adapter.RuleSet, bool) {
 	ruleSet, loaded := r.ruleSets[tag]
 	return ruleSet, loaded
 }
+func (r *ruleSetItemTestRouter) FindProcessInfo(context.Context, string, netip.AddrPort) (*adapter.ConnectionOwner, error) {
+	return nil, nil
+}
+func (r *ruleSetItemTestRouter) ResetOutboundNetwork(context.Context, []string) {}
+func (r *ruleSetItemTestRouter) GetRemoteRuleSetRulesCount() map[string]int     { return nil }
+func (r *ruleSetItemTestRouter) GetMatchRuleChain(adapter.OutboundManager, string) ([]string, string, string) {
+	return nil, "", ""
+}
+func (r *ruleSetItemTestRouter) GetMatchRuleChainOutboundType([]adapter.Outbound) string { return "" }
+func (r *ruleSetItemTestRouter) GetMatchRule(context.Context, *adapter.InboundContext) (adapter.Rule, error) {
+	return nil, nil
+}
+func (r *ruleSetItemTestRouter) GetAssetContent(string) ([]byte, error)     { return nil, nil }
 func (r *ruleSetItemTestRouter) Rules() []adapter.Rule                      { return nil }
 func (r *ruleSetItemTestRouter) NeedFindProcess() bool                      { return false }
 func (r *ruleSetItemTestRouter) NeedFindNeighbor() bool                     { return false }
