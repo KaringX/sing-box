@@ -44,6 +44,7 @@ type Endpoint struct {
 	pauseCallback  *list.Element[pause.Callback]
 	stateAccess    sync.Mutex
 	parseErr       error //karing
+	closed         bool  // guarded by stateAccess
 }
 
 func NewEndpoint(options EndpointOptions) (*Endpoint, error) {
@@ -147,7 +148,14 @@ func (e *Endpoint) Start(postStart bool) error {
 	return nil //karing
 }
 
+// start creates the WireGuard device on first use. It is called concurrently by
+// DialContext and ListenPacket, so the whole initialization holds stateAccess.
 func (e *Endpoint) start() error {
+	e.stateAccess.Lock()
+	defer e.stateAccess.Unlock()
+	if e.closed {
+		return net.ErrClosed
+	}
 	if e.parseErr != nil { //karing
 		return e.parseErr
 	}
@@ -391,6 +399,9 @@ func (e *Endpoint) ListenPacket(ctx context.Context, destination M.Socksaddr) (n
 }
 
 func (e *Endpoint) Close() error {
+	e.stateAccess.Lock()
+	defer e.stateAccess.Unlock()
+	e.closed = true
 	if e.pauseCallback != nil {
 		e.pause.UnregisterCallback(e.pauseCallback)
 		e.pauseCallback = nil
@@ -399,8 +410,6 @@ func (e *Endpoint) Close() error {
 		e.egressPool.Close()
 		e.egressPool = nil
 	}
-	e.stateAccess.Lock()
-	defer e.stateAccess.Unlock()
 	if e.device != nil {
 		e.device.Down()
 		e.device.Close()
