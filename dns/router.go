@@ -1104,6 +1104,16 @@ func (r *Router) lookupWithRulesType(ctx context.Context, rules []adapter.DNSRul
 		}
 		return exchangeResult.transport.Tag(), nil, RcodeError(exchangeResult.response.Rcode) //karing
 	}
+	if exchangeResult.transport != nil && exchangeResult.transport.Type() == C.DNSTypeHosts && len(filterAddressesByQueryType(MessageToAddresses(exchangeResult.response), qType)) == 0 { //karing
+		if qType == mDNS.TypeA {
+			options.LookupStrategy = C.DomainStrategyIPv4Only
+		} else {
+			options.LookupStrategy = C.DomainStrategyIPv6Only
+		}
+		if addresses, followed, err := r.lookupHostCNAME(ctx, domain, exchangeResult.response, options, allowFakeIP); followed {
+			return exchangeResult.transport.Tag(), addresses, err
+		}
+	}
 	if exchangeResult.transport == nil { //karing
 		return exchangeResult.rule, filterAddressesByQueryType(MessageToAddresses(exchangeResult.response), qType), nil
 	}
@@ -1446,7 +1456,7 @@ func (r *Router) Lookup(ctx context.Context, domain string, options adapter.DNSQ
 		if options.Strategy == C.DomainStrategyAsIS {
 			options.Strategy = r.defaultDomainStrategy
 		}
-		responseAddrs, err = r.client.Lookup(ctx, transport, domain, options, nil)
+		responseAddrs, err = r.lookupTransport(ctx, transport, domain, options, nil, false) //karing
 	} else if !legacyDNSMode {
 		_, responseAddrs, err = r.lookupWithRules(ctx, rules, domain, options, false) //karing
 	} else {
@@ -1486,7 +1496,7 @@ func (r *Router) Lookup(ctx context.Context, domain string, options adapter.DNSQ
 			if dnsOptions.Strategy == C.DomainStrategyAsIS {
 				dnsOptions.Strategy = r.defaultDomainStrategy
 			}
-			responseAddrs, err = r.client.Lookup(dnsCtx, transport, domain, dnsOptions, responseCheck)
+			responseAddrs, err = r.lookupTransport(dnsCtx, transport, domain, dnsOptions, responseCheck, false) //karing
 			if responseCheck == nil || err == nil {
 				break
 			}

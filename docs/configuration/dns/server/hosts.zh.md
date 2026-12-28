@@ -17,7 +17,8 @@ icon: material/new-box
         "tag": "",
 
         "path": [],
-        "predefined": {}
+        "predefined": {},
+        "cname": {}
       }
     ]
   }
@@ -65,6 +66,18 @@ hosts 文件路径列表。
       "127.0.0.1",
       "::1"
     ]
+  }
+}
+```
+
+#### cname
+
+将域名映射到规范名称。地址查询时，如果目标不在 hosts 中，将按照 DNS 路由规则解析目标。显式 CNAME 查询返回别名记录。
+
+```json
+{
+  "cname": {
+    "alias.example": "target.example"
   }
 }
 ```

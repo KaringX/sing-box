@@ -17,6 +17,73 @@ import (
 	mDNS "github.com/miekg/dns"
 )
 
+type lookupCNAMEContextKey struct{}
+
+type lookupCNAMEPath struct {
+	name   string
+	parent *lookupCNAMEPath
+}
+
+func (r *Router) lookupHostCNAME(ctx context.Context, domain string, response *mDNS.Msg, options adapter.DNSQueryOptions, allowFakeIP bool) ([]netip.Addr, bool, error) {
+	if response == nil || response.Rcode != mDNS.RcodeSuccess {
+		return nil, false, nil
+	}
+	name := mDNS.CanonicalName(domain)
+	var target string
+	for _, answer := range response.Answer {
+		if cname, ok := answer.(*mDNS.CNAME); ok && mDNS.CanonicalName(cname.Hdr.Name) == name {
+			target = mDNS.CanonicalName(cname.Target)
+			break
+		}
+	}
+	if target == "" {
+		return nil, false, nil
+	}
+	path, _ := ctx.Value(lookupCNAMEContextKey{}).(*lookupCNAMEPath)
+	depth := 0
+	for entry := path; entry != nil; entry = entry.parent {
+		depth++
+		if entry.name == target {
+			return nil, true, E.New("CNAME loop detected for ", domain)
+		}
+	}
+	if target == name {
+		return nil, true, E.New("CNAME loop detected for ", domain)
+	}
+	if depth >= 16 {
+		return nil, true, E.New("CNAME chain too deep for ", domain)
+	}
+	ctx = context.WithValue(ctx, lookupCNAMEContextKey{}, &lookupCNAMEPath{name: name, parent: path})
+	options.Transport = nil
+	if allowFakeIP {
+		_, addresses, err := r.LookupTag(ctx, target, options)
+		return addresses, true, err
+	}
+	addresses, err := r.Lookup(ctx, target, options)
+	return addresses, true, err
+}
+
+func (r *Router) lookupTransport(ctx context.Context, transport adapter.DNSTransport, domain string, options adapter.DNSQueryOptions, responseCheck func(*mDNS.Msg) bool, allowFakeIP bool) ([]netip.Addr, error) {
+	addresses, err := r.client.Lookup(ctx, transport, domain, options, responseCheck)
+	if err != nil || len(addresses) != 0 || transport == nil || transport.Type() != C.DNSTypeHosts {
+		return addresses, err
+	}
+	qType := uint16(mDNS.TypeA)
+	if r.resolveLookupStrategy(options) == C.DomainStrategyIPv6Only {
+		qType = mDNS.TypeAAAA
+	}
+	request := new(mDNS.Msg)
+	request.SetQuestion(mDNS.Fqdn(domain), qType)
+	response, err := r.client.Exchange(ctx, transport, request, r.finalizeExchangeOptions(options), responseCheck)
+	if err != nil {
+		return nil, err
+	}
+	if addresses, followed, err := r.lookupHostCNAME(ctx, domain, response, options, allowFakeIP); followed {
+		return addresses, err
+	}
+	return addresses, nil
+}
+
 func (r *Router) LookupTag(ctx context.Context, domain string, options adapter.DNSQueryOptions) (string, []netip.Addr, error) {
 	if r.transport == nil { //karing
 		return "", nil, E.New("router closed") //karing
@@ -68,7 +135,7 @@ func (r *Router) LookupTag(ctx context.Context, domain string, options adapter.D
 		if options.Strategy == C.DomainStrategyAsIS {
 			options.Strategy = r.defaultDomainStrategy
 		}
-		responseAddrs, err = r.client.Lookup(ctx, transport, domain, options, nil)
+		responseAddrs, err = r.lookupTransport(ctx, transport, domain, options, nil, true)
 	} else if !legacyDNSMode {
 		transportTag, responseAddrs, err = r.lookupWithRules(ctx, rules, domain, options, true) //karing
 	} else {
@@ -113,7 +180,7 @@ func (r *Router) LookupTag(ctx context.Context, domain string, options adapter.D
 			if dnsOptions.Strategy == C.DomainStrategyAsIS {
 				dnsOptions.Strategy = r.defaultDomainStrategy
 			}
-			responseAddrs, err = r.client.Lookup(dnsCtx, transport, domain, dnsOptions, responseCheck)
+			responseAddrs, err = r.lookupTransport(dnsCtx, transport, domain, dnsOptions, responseCheck, true)
 			if responseCheck == nil || err == nil {
 				break
 			}

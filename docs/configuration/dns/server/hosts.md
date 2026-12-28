@@ -17,7 +17,8 @@ icon: material/new-box
         "tag": "",
 
         "path": [],
-        "predefined": {}
+        "predefined": {},
+        "cname": {}
       }
     ]
   }
@@ -65,6 +66,18 @@ Example:
       "127.0.0.1",
       "::1"
     ]
+  }
+}
+```
+
+#### cname
+
+Maps names to canonical names. Address lookups resolve targets not found in hosts using DNS routing rules. Explicit CNAME queries return the alias.
+
+```json
+{
+  "cname": {
+    "alias.example": "target.example"
   }
 }
 ```
