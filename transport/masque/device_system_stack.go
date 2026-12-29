@@ -80,15 +80,11 @@ func (w *systemStackDevice) Write(bufs [][]byte, offset int) (count int, err err
 	} else {
 		for _, packet := range bufs {
 			if !w.writeStack(packet[offset:]) {
-				if tun.PacketOffset > 0 {
-					clear(packet[offset-tun.PacketOffset : offset])
-					tun.PacketFillHeader(packet[offset-tun.PacketOffset:], tun.PacketIPVersion(packet[offset:]))
+				if err = writeSystemPacket(w.device, packet, offset); err != nil {
+					return
 				}
-				_, err = w.device.Write(packet[offset-tun.PacketOffset:])
 			}
-			if err != nil {
-				return
-			}
+			count++
 		}
 	}
 	return
