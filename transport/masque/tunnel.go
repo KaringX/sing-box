@@ -15,6 +15,9 @@ import (
 	M "github.com/sagernet/sing/common/metadata"
 )
 
+// Maximum IPv6 packet size without a jumbogram (40-byte header plus payload).
+const maxTunnelMTU = 40 + 65535
+
 type Tunnel struct {
 	ctx     context.Context
 	logger  logger.ContextLogger
@@ -28,6 +31,9 @@ type Tunnel struct {
 }
 
 func NewTunnel(ctx context.Context, logger logger.ContextLogger, options TunnelOptions) (*Tunnel, error) {
+	if options.MTU > maxTunnelMTU {
+		return nil, fmt.Errorf("MASQUE MTU %d exceeds maximum supported value %d", options.MTU, maxTunnelMTU)
+	}
 	deviceOptions := DeviceOptions{
 		Context:        ctx,
 		Logger:         logger,
@@ -93,7 +99,7 @@ func (e *Tunnel) Close() error {
 func (e *Tunnel) maintainTunnel() {
 	go func() {
 		bufs := make([][]byte, 1)
-		bufs[0] = make([]byte, 1280)
+		bufs[0] = make([]byte, max(e.options.MTU, 1280))
 		sizes := make([]int, 1)
 		for e.ctx.Err() == nil {
 			_, err := e.device.Read(bufs, sizes, 0)
