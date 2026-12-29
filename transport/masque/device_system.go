@@ -3,6 +3,7 @@ package masque
 import (
 	"context"
 	"errors"
+	"io"
 	"net"
 	"net/netip"
 	"os"
@@ -12,6 +13,7 @@ import (
 	"github.com/sagernet/sing-box/adapter"
 	tun "github.com/sagernet/sing-tun"
 	"github.com/sagernet/sing/common"
+	"github.com/sagernet/sing/common/buf"
 	M "github.com/sagernet/sing/common/metadata"
 	N "github.com/sagernet/sing/common/network"
 	"github.com/sagernet/sing/service"
@@ -125,11 +127,71 @@ func (w *systemDevice) File() *os.File {
 	return nil
 }
 
+// readSystemPacket hides the platform header even when the caller provides no
+// headroom. In that case, use a pooled buffer large enough for the full packet.
+func readSystemPacket(device io.Reader, packet []byte, offset int) (int, error) {
+	if offset < 0 || offset > len(packet) {
+		return 0, os.ErrInvalid
+	}
+	headerSize := tun.PacketOffset
+	if offset >= headerSize {
+		n, err := device.Read(packet[offset-headerSize:])
+		if err != nil {
+			return 0, err
+		}
+		if n < headerSize {
+			return 0, io.ErrUnexpectedEOF
+		}
+		return n - headerSize, nil
+	}
+	buffer := buf.NewSize(headerSize + len(packet) - offset)
+	defer buffer.Release()
+	frame := buffer.FreeBytes()
+	n, err := device.Read(frame)
+	if err != nil {
+		return 0, err
+	}
+	if n < headerSize {
+		return 0, io.ErrUnexpectedEOF
+	}
+	return copy(packet[offset:], frame[headerSize:n]), nil
+}
+
+// writeSystemPacket supplies a platform header even when the packet has no
+// headroom. PacketOffset is zero on platforms without this header.
+func writeSystemPacket(device io.Writer, packet []byte, offset int) error {
+	if offset < 0 || offset > len(packet) {
+		return os.ErrInvalid
+	}
+	headerSize := tun.PacketOffset
+	var frame []byte
+	if offset >= headerSize {
+		frame = packet[offset-headerSize:]
+	} else {
+		buffer := buf.NewSize(headerSize + len(packet) - offset)
+		defer buffer.Release()
+		frame = buffer.Extend(headerSize + len(packet) - offset)
+		copy(frame[headerSize:], packet[offset:])
+	}
+	if headerSize > 0 {
+		if len(frame) <= headerSize {
+			return os.ErrInvalid
+		}
+		clear(frame[:headerSize])
+		tun.PacketFillHeader(frame, tun.PacketIPVersion(frame[headerSize:]))
+	}
+	n, err := device.Write(frame)
+	if err == nil && n != len(frame) {
+		return io.ErrShortWrite
+	}
+	return err
+}
+
 func (w *systemDevice) Read(bufs [][]byte, sizes []int, offset int) (count int, err error) {
 	if w.batchDevice != nil {
 		count, err = w.batchDevice.BatchRead(bufs, offset-tun.PacketOffset, sizes)
 	} else {
-		sizes[0], err = w.device.Read(bufs[0][offset-tun.PacketOffset:])
+		sizes[0], err = readSystemPacket(w.device, bufs[0], offset)
 		if err == nil {
 			count = 1
 		} else if errors.Is(err, tun.ErrTooManySegments) {
@@ -144,14 +206,10 @@ func (w *systemDevice) Write(bufs [][]byte, offset int) (count int, err error) {
 		return w.batchDevice.BatchWrite(bufs, offset)
 	}
 	for _, packet := range bufs {
-		if tun.PacketOffset > 0 {
-			clear(packet[offset-tun.PacketOffset : offset])
-			tun.PacketFillHeader(packet[offset-tun.PacketOffset:], tun.PacketIPVersion(packet[offset:]))
-		}
-		_, err = w.device.Write(packet[offset-tun.PacketOffset:])
-		if err != nil {
+		if err = writeSystemPacket(w.device, packet, offset); err != nil {
 			return
 		}
+		count++
 	}
 	return
 }
